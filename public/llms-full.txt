@@ -8,7 +8,9 @@ API for managing charity boxes and sadaqahs
 ## Servers
 
 - **URL:** `/`
-  - **Description:** API Server
+  - **Description:** Current Server
+- **URL:** `https://live.sadaqahbox.apps.erklab.com`
+  - **Description:** Production
 
 ## Operations
 
@@ -63,75 +65,143 @@ API for managing charity boxes and sadaqahs
 
 ###### Content-Type: application/json
 
-- **`primaryCurrency` (required)**
+- **`stats` (required)**
 
-  `object | null`
+  `object`
 
-  - **`code` (required)**
+  - **`primaryCurrency` (required)**
 
-    `string`
+    `object | null`
 
-  - **`id` (required)**
+    - **`code` (required)**
 
-    `string`
+      `string`
 
-  - **`name` (required)**
+    - **`id` (required)**
 
-    `string`
+      `string`
 
-  - **`currencyTypeId`**
+    - **`name` (required)**
 
-    `string`
+      `string`
 
-  - **`currencyTypeName`**
+    - **`currencyTypeId`**
 
-    `string`
+      `string`
 
-  - **`symbol`**
+    - **`currencyTypeName`**
 
-    `string`
+      `string`
+
+    - **`symbol`**
+
+      `string`
+
+    - **`usdValue`**
+
+      `number | null`
+
+  - **`totalBoxes` (required)**
+
+    `integer`
+
+  - **`totalSadaqahs` (required)**
+
+    `integer`
+
+  - **`totalValue` (required)**
+
+    `number`
+
+  - **`uniqueCurrencies` (required)**
+
+    `integer`
+
+  - **`convertedTotal`**
+
+    `object | null`
+
+    - **`currency` (required)**
+
+      `object`
+
+      - **`code` (required)**
+
+        `string`
+
+      - **`id` (required)**
+
+        `string`
+
+      - **`name` (required)**
+
+        `string`
+
+      - **`currencyTypeId`**
+
+        `string`
+
+      - **`currencyTypeName`**
+
+        `string`
+
+      - **`symbol`**
+
+        `string`
+
+      - **`usdValue`**
+
+        `number | null`
+
+    - **`rate` (required)**
+
+      `number`
+
+    - **`value` (required)**
+
+      `number`
+
+  - **`totalValueExtra`**
+
+    `object | null`
 
 - **`success` (required)**
 
   `boolean`
-
-- **`totalBoxes` (required)**
-
-  `integer`
-
-- **`totalSadaqahs` (required)**
-
-  `integer`
-
-- **`totalValue` (required)**
-
-  `number`
-
-- **`uniqueCurrencies` (required)**
-
-  `integer`
-
-- **`totalValueExtra`**
-
-  `object | null`
 
 **Example:**
 
 ```json
 {
   "success": true,
-  "totalBoxes": 0,
-  "totalSadaqahs": 0,
-  "totalValue": 0,
-  "totalValueExtra": null,
-  "uniqueCurrencies": 0,
-  "primaryCurrency": {
-    "id": "",
-    "code": "",
-    "name": "",
-    "symbol": "",
-    "currencyTypeId": "",
-    "currencyTypeName": ""
+  "stats": {
+    "totalBoxes": 0,
+    "totalSadaqahs": 0,
+    "totalValue": 0,
+    "totalValueExtra": null,
+    "uniqueCurrencies": 0,
+    "primaryCurrency": {
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
+      "currencyTypeName": "",
+      "usdValue": null
+    },
+    "convertedTotal": {
+      "value": 0,
+      "currency": {
+        "id": "",
+        "code": "",
+        "name": "",
+        "symbol": "",
+        "currencyTypeId": "",
+        "currencyTypeName": "",
+        "usdValue": null
+      },
+      "rate": 1
+    }
   }
 }
 ```
@@ -156,7 +226,7 @@ API for managing charity boxes and sadaqahs
 
   - **`count` (required)**
 
-    `integer`  -  Total sadaqahs in box
+    `integer`
 
   - **`createdAt` (required)**
 
@@ -172,7 +242,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValue` (required)**
 
-    `number`  -  Total value in base currency
+    `number`
 
   - **`updatedAt` (required)**
 
@@ -180,11 +250,11 @@ API for managing charity boxes and sadaqahs
 
   - **`baseCurrency`**
 
-    `object`  -  Base currency for the box - all values are stored in this currency
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -204,7 +274,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -216,7 +286,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -224,19 +294,19 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`baseCurrencyId`**
 
-    `string`  -  Base currency ID for the box - cannot be changed after sadaqahs are added
+    `string`
 
   - **`currency`**
 
-    `object`
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -256,7 +326,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -268,7 +338,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -276,7 +346,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`currencyId`**
 
@@ -292,13 +362,13 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValueExtra`**
 
-    `object | null`  -  Values that couldn't be converted to base currency, keyed by currencyId
+    `object | null`
 
 - **`success` (required)**
 
   `boolean`
 
-- **`summary` (required)**
+- **`summary`**
 
   `object`
 
@@ -321,8 +391,8 @@ API for managing charity boxes and sadaqahs
   "success": true,
   "boxes": [
     {
-      "id": "box_abc123",
-      "name": "Ramadan Charity",
+      "id": "",
+      "name": "",
       "description": "",
       "metadata": {
         "additionalProperty": ""
@@ -332,36 +402,36 @@ API for managing charity boxes and sadaqahs
       "totalValueExtra": null,
       "currencyId": null,
       "currency": {
-        "id": "cur_abc123",
-        "code": "USD",
-        "name": "US Dollar",
-        "symbol": "$",
-        "currencyTypeId": "ctyp_abc123",
+        "id": "",
+        "code": "",
+        "name": "",
+        "symbol": "",
+        "currencyTypeId": "",
         "currencyType": {
-          "id": "ctyp_abc123",
-          "name": "Fiat",
-          "description": "Government-issued currency"
+          "id": "",
+          "name": "",
+          "description": ""
         },
-        "usdValue": 1,
-        "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+        "usdValue": null,
+        "lastRateUpdate": null
       },
       "baseCurrencyId": "",
       "baseCurrency": {
-        "id": "cur_abc123",
-        "code": "USD",
-        "name": "US Dollar",
-        "symbol": "$",
-        "currencyTypeId": "ctyp_abc123",
+        "id": "",
+        "code": "",
+        "name": "",
+        "symbol": "",
+        "currencyTypeId": "",
         "currencyType": {
-          "id": "ctyp_abc123",
-          "name": "Fiat",
-          "description": "Government-issued currency"
+          "id": "",
+          "name": "",
+          "description": ""
         },
-        "usdValue": 1,
-        "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+        "usdValue": null,
+        "lastRateUpdate": null
       },
-      "createdAt": "2024-01-15T10:30:00.000Z",
-      "updatedAt": "2024-01-15T10:30:00.000Z"
+      "createdAt": "",
+      "updatedAt": ""
     }
   ],
   "summary": {
@@ -384,11 +454,11 @@ API for managing charity boxes and sadaqahs
 
 - **`name` (required)**
 
-  `string`  -  Box name (max 100 characters)
+  `string`
 
 - **`baseCurrencyId`**
 
-  `string`  -  Base currency ID for the box - defaults to USD if not provided. Cannot be changed after sadaqahs are added.
+  `string`
 
 - **`description`**
 
@@ -402,7 +472,7 @@ API for managing charity boxes and sadaqahs
 
 ```json
 {
-  "name": "Ramadan Charity",
+  "name": "",
   "description": "",
   "metadata": {
     "additionalProperty": ""
@@ -423,7 +493,7 @@ API for managing charity boxes and sadaqahs
 
   - **`count` (required)**
 
-    `integer`  -  Total sadaqahs in box
+    `integer`
 
   - **`createdAt` (required)**
 
@@ -439,7 +509,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValue` (required)**
 
-    `number`  -  Total value in base currency
+    `number`
 
   - **`updatedAt` (required)**
 
@@ -447,11 +517,11 @@ API for managing charity boxes and sadaqahs
 
   - **`baseCurrency`**
 
-    `object`  -  Base currency for the box - all values are stored in this currency
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -471,7 +541,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -483,7 +553,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -491,19 +561,19 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`baseCurrencyId`**
 
-    `string`  -  Base currency ID for the box - cannot be changed after sadaqahs are added
+    `string`
 
   - **`currency`**
 
-    `object`
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -523,7 +593,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -535,7 +605,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -543,7 +613,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`currencyId`**
 
@@ -559,7 +629,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValueExtra`**
 
-    `object | null`  -  Values that couldn't be converted to base currency, keyed by currencyId
+    `object | null`
 
 - **`success` (required)**
 
@@ -571,8 +641,8 @@ API for managing charity boxes and sadaqahs
 {
   "success": true,
   "box": {
-    "id": "box_abc123",
-    "name": "Ramadan Charity",
+    "id": "",
+    "name": "",
     "description": "",
     "metadata": {
       "additionalProperty": ""
@@ -582,36 +652,36 @@ API for managing charity boxes and sadaqahs
     "totalValueExtra": null,
     "currencyId": null,
     "currency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
     "baseCurrencyId": "",
     "baseCurrency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "updatedAt": "2024-01-15T10:30:00.000Z"
+    "createdAt": "",
+    "updatedAt": ""
   }
 }
 ```
@@ -634,7 +704,7 @@ API for managing charity boxes and sadaqahs
 
   - **`count` (required)**
 
-    `integer`  -  Total sadaqahs in box
+    `integer`
 
   - **`createdAt` (required)**
 
@@ -650,7 +720,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValue` (required)**
 
-    `number`  -  Total value in base currency
+    `number`
 
   - **`updatedAt` (required)**
 
@@ -658,11 +728,11 @@ API for managing charity boxes and sadaqahs
 
   - **`baseCurrency`**
 
-    `object`  -  Base currency for the box - all values are stored in this currency
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -682,7 +752,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -694,7 +764,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -702,19 +772,19 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`baseCurrencyId`**
 
-    `string`  -  Base currency ID for the box - cannot be changed after sadaqahs are added
+    `string`
 
   - **`currency`**
 
-    `object`
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -734,7 +804,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -746,7 +816,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -754,7 +824,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`currencyId`**
 
@@ -770,11 +840,11 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValueExtra`**
 
-    `object | null`  -  Values that couldn't be converted to base currency, keyed by currencyId
+    `object | null`
 
 - **`stats` (required)**
 
-  `object`
+  `object | null`
 
   - **`firstSadaqahAt` (required)**
 
@@ -798,8 +868,8 @@ API for managing charity boxes and sadaqahs
 {
   "success": true,
   "box": {
-    "id": "box_abc123",
-    "name": "Ramadan Charity",
+    "id": "",
+    "name": "",
     "description": "",
     "metadata": {
       "additionalProperty": ""
@@ -809,36 +879,36 @@ API for managing charity boxes and sadaqahs
     "totalValueExtra": null,
     "currencyId": null,
     "currency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
     "baseCurrencyId": "",
     "baseCurrency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "updatedAt": "2024-01-15T10:30:00.000Z"
+    "createdAt": "",
+    "updatedAt": ""
   },
   "stats": {
     "firstSadaqahAt": null,
@@ -886,7 +956,7 @@ API for managing charity boxes and sadaqahs
 
 - **`baseCurrencyId`**
 
-  `string`  -  Base currency ID - can only be changed if box has no sadaqahs
+  `string`
 
 - **`description`**
 
@@ -925,7 +995,7 @@ API for managing charity boxes and sadaqahs
 
   - **`count` (required)**
 
-    `integer`  -  Total sadaqahs in box
+    `integer`
 
   - **`createdAt` (required)**
 
@@ -941,7 +1011,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValue` (required)**
 
-    `number`  -  Total value in base currency
+    `number`
 
   - **`updatedAt` (required)**
 
@@ -949,11 +1019,11 @@ API for managing charity boxes and sadaqahs
 
   - **`baseCurrency`**
 
-    `object`  -  Base currency for the box - all values are stored in this currency
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -973,7 +1043,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -985,7 +1055,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -993,19 +1063,19 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`baseCurrencyId`**
 
-    `string`  -  Base currency ID for the box - cannot be changed after sadaqahs are added
+    `string`
 
   - **`currency`**
 
-    `object`
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -1025,7 +1095,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -1037,7 +1107,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -1045,7 +1115,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`currencyId`**
 
@@ -1061,7 +1131,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValueExtra`**
 
-    `object | null`  -  Values that couldn't be converted to base currency, keyed by currencyId
+    `object | null`
 
 - **`success` (required)**
 
@@ -1073,8 +1143,8 @@ API for managing charity boxes and sadaqahs
 {
   "success": true,
   "box": {
-    "id": "box_abc123",
-    "name": "Ramadan Charity",
+    "id": "",
+    "name": "",
     "description": "",
     "metadata": {
       "additionalProperty": ""
@@ -1084,36 +1154,36 @@ API for managing charity boxes and sadaqahs
     "totalValueExtra": null,
     "currencyId": null,
     "currency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
     "baseCurrencyId": "",
     "baseCurrency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "updatedAt": "2024-01-15T10:30:00.000Z"
+    "createdAt": "",
+    "updatedAt": ""
   }
 }
 ```
@@ -1227,7 +1297,7 @@ API for managing charity boxes and sadaqahs
 
   - **`count` (required)**
 
-    `integer`  -  Total sadaqahs in box
+    `integer`
 
   - **`createdAt` (required)**
 
@@ -1243,7 +1313,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValue` (required)**
 
-    `number`  -  Total value in base currency
+    `number`
 
   - **`updatedAt` (required)**
 
@@ -1251,11 +1321,11 @@ API for managing charity boxes and sadaqahs
 
   - **`baseCurrency`**
 
-    `object`  -  Base currency for the box - all values are stored in this currency
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -1275,7 +1345,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -1287,7 +1357,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -1295,19 +1365,19 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`baseCurrencyId`**
 
-    `string`  -  Base currency ID for the box - cannot be changed after sadaqahs are added
+    `string`
 
   - **`currency`**
 
-    `object`
+    `object | null`
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -1327,7 +1397,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -1339,7 +1409,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -1347,7 +1417,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`currencyId`**
 
@@ -1363,7 +1433,7 @@ API for managing charity boxes and sadaqahs
 
   - **`totalValueExtra`**
 
-    `object | null`  -  Values that couldn't be converted to base currency, keyed by currencyId
+    `object | null`
 
 - **`collection` (required)**
 
@@ -1395,7 +1465,7 @@ API for managing charity boxes and sadaqahs
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -1415,7 +1485,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -1427,7 +1497,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -1435,7 +1505,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`metadata`**
 
@@ -1493,8 +1563,8 @@ API for managing charity boxes and sadaqahs
 {
   "success": true,
   "box": {
-    "id": "box_abc123",
-    "name": "Ramadan Charity",
+    "id": "",
+    "name": "",
     "description": "",
     "metadata": {
       "additionalProperty": ""
@@ -1504,41 +1574,41 @@ API for managing charity boxes and sadaqahs
     "totalValueExtra": null,
     "currencyId": null,
     "currency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
     "baseCurrencyId": "",
     "baseCurrency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     },
-    "createdAt": "2024-01-15T10:30:00.000Z",
-    "updatedAt": "2024-01-15T10:30:00.000Z"
+    "createdAt": "",
+    "updatedAt": ""
   },
   "collection": {
-    "id": "col_abc123",
+    "id": "",
     "boxId": "",
-    "emptiedAt": "2024-01-15T10:30:00.000Z",
+    "emptiedAt": "",
     "totalValue": 0,
     "totalValueExtra": null,
     "metadata": {
@@ -1557,18 +1627,18 @@ API for managing charity boxes and sadaqahs
     },
     "currencyId": "",
     "currency": {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     }
   }
 }
@@ -1644,7 +1714,7 @@ API for managing charity boxes and sadaqahs
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -1664,7 +1734,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -1676,7 +1746,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -1684,7 +1754,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`metadata`**
 
@@ -1732,29 +1802,13 @@ API for managing charity boxes and sadaqahs
 
     `object | null`
 
-- **`pagination` (required)**
-
-  `object`
-
-  - **`limit` (required)**
-
-    `integer`
-
-  - **`page` (required)**
-
-    `integer`
-
-  - **`total` (required)**
-
-    `integer`
-
-  - **`totalPages` (required)**
-
-    `integer`
-
 - **`success` (required)**
 
   `boolean`
+
+- **`total` (required)**
+
+  `integer`
 
 **Example:**
 
@@ -1763,9 +1817,9 @@ API for managing charity boxes and sadaqahs
   "success": true,
   "collections": [
     {
-      "id": "col_abc123",
+      "id": "",
       "boxId": "",
-      "emptiedAt": "2024-01-15T10:30:00.000Z",
+      "emptiedAt": "",
       "totalValue": 0,
       "totalValueExtra": null,
       "metadata": {
@@ -1784,27 +1838,22 @@ API for managing charity boxes and sadaqahs
       },
       "currencyId": "",
       "currency": {
-        "id": "cur_abc123",
-        "code": "USD",
-        "name": "US Dollar",
-        "symbol": "$",
-        "currencyTypeId": "ctyp_abc123",
+        "id": "",
+        "code": "",
+        "name": "",
+        "symbol": "",
+        "currencyTypeId": "",
         "currencyType": {
-          "id": "ctyp_abc123",
-          "name": "Fiat",
-          "description": "Government-issued currency"
+          "id": "",
+          "name": "",
+          "description": ""
         },
-        "usdValue": 1,
-        "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+        "usdValue": null,
+        "lastRateUpdate": null
       }
     }
   ],
-  "pagination": {
-    "page": 1,
-    "limit": 1,
-    "total": 0,
-    "totalPages": 0
-  }
+  "total": 0
 }
 ```
 
@@ -1846,26 +1895,6 @@ API for managing charity boxes and sadaqahs
 
 ###### Content-Type: application/json
 
-- **`pagination` (required)**
-
-  `object`
-
-  - **`limit` (required)**
-
-    `integer`
-
-  - **`page` (required)**
-
-    `integer`
-
-  - **`total` (required)**
-
-    `integer`
-
-  - **`totalPages` (required)**
-
-    `integer`
-
 - **`sadaqahs` (required)**
 
   `array`
@@ -1874,7 +1903,7 @@ API for managing charity boxes and sadaqahs
 
   - **`boxId` (required)**
 
-    `string`  -  ID of the box containing this sadaqah
+    `string`
 
   - **`createdAt` (required)**
 
@@ -1882,7 +1911,7 @@ API for managing charity boxes and sadaqahs
 
   - **`currencyId` (required)**
 
-    `string`  -  ID of the currency
+    `string`
 
   - **`id` (required)**
 
@@ -1890,7 +1919,7 @@ API for managing charity boxes and sadaqahs
 
   - **`value` (required)**
 
-    `number`  -  This sadaqah's specific value
+    `number`
 
   - **`currency`**
 
@@ -1898,7 +1927,7 @@ API for managing charity boxes and sadaqahs
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -1918,7 +1947,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -1930,7 +1959,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -1938,7 +1967,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`userId`**
 
@@ -1948,6 +1977,10 @@ API for managing charity boxes and sadaqahs
 
   `boolean`
 
+- **`total` (required)**
+
+  `integer`
+
 **Example:**
 
 ```json
@@ -1955,34 +1988,29 @@ API for managing charity boxes and sadaqahs
   "success": true,
   "sadaqahs": [
     {
-      "id": "sadaqah_xyz789",
+      "id": "",
       "boxId": "",
-      "value": 5,
+      "value": 0,
       "currencyId": "",
       "currency": {
-        "id": "cur_abc123",
-        "code": "USD",
-        "name": "US Dollar",
-        "symbol": "$",
-        "currencyTypeId": "ctyp_abc123",
+        "id": "",
+        "code": "",
+        "name": "",
+        "symbol": "",
+        "currencyTypeId": "",
         "currencyType": {
-          "id": "ctyp_abc123",
-          "name": "Fiat",
-          "description": "Government-issued currency"
+          "id": "",
+          "name": "",
+          "description": ""
         },
-        "usdValue": 1,
-        "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+        "usdValue": null,
+        "lastRateUpdate": null
       },
       "userId": "",
-      "createdAt": "2024-01-15T10:30:00.000Z"
+      "createdAt": ""
     }
   ],
-  "pagination": {
-    "page": 1,
-    "limit": 1,
-    "total": 0,
-    "totalPages": 0
-  }
+  "total": 0
 }
 ```
 
@@ -2121,7 +2149,7 @@ API for managing charity boxes and sadaqahs
 
   - **`boxId` (required)**
 
-    `string`  -  ID of the box containing this sadaqah
+    `string`
 
   - **`createdAt` (required)**
 
@@ -2129,7 +2157,7 @@ API for managing charity boxes and sadaqahs
 
   - **`currencyId` (required)**
 
-    `string`  -  ID of the currency
+    `string`
 
   - **`id` (required)**
 
@@ -2137,7 +2165,7 @@ API for managing charity boxes and sadaqahs
 
   - **`value` (required)**
 
-    `number`  -  This sadaqah's specific value
+    `number`
 
   - **`currency`**
 
@@ -2145,7 +2173,7 @@ API for managing charity boxes and sadaqahs
 
     - **`code` (required)**
 
-      `string`  -  ISO 4217 currency code
+      `string`
 
     - **`id` (required)**
 
@@ -2165,7 +2193,7 @@ API for managing charity boxes and sadaqahs
 
       - **`name` (required)**
 
-        `string`  -  Currency type name
+        `string`
 
       - **`description`**
 
@@ -2177,7 +2205,7 @@ API for managing charity boxes and sadaqahs
 
     - **`lastRateUpdate`**
 
-      `string | null`, format: `date-time`  -  When the rate was last updated
+      `string | null`, format: `date-time`
 
     - **`symbol`**
 
@@ -2185,7 +2213,7 @@ API for managing charity boxes and sadaqahs
 
     - **`usdValue`**
 
-      `number | null`  -  USD value for 1 unit of this currency
+      `number | null`
 
   - **`userId`**
 
@@ -2202,26 +2230,26 @@ API for managing charity boxes and sadaqahs
   "success": true,
   "sadaqahs": [
     {
-      "id": "sadaqah_xyz789",
+      "id": "",
       "boxId": "",
-      "value": 5,
+      "value": 0,
       "currencyId": "",
       "currency": {
-        "id": "cur_abc123",
-        "code": "USD",
-        "name": "US Dollar",
-        "symbol": "$",
-        "currencyTypeId": "ctyp_abc123",
+        "id": "",
+        "code": "",
+        "name": "",
+        "symbol": "",
+        "currencyTypeId": "",
         "currencyType": {
-          "id": "ctyp_abc123",
-          "name": "Fiat",
-          "description": "Government-issued currency"
+          "id": "",
+          "name": "",
+          "description": ""
         },
-        "usdValue": 1,
-        "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+        "usdValue": null,
+        "lastRateUpdate": null
       },
       "userId": "",
-      "createdAt": "2024-01-15T10:30:00.000Z"
+      "createdAt": ""
     }
   ],
   "box": {
@@ -2354,6 +2382,195 @@ API for managing charity boxes and sadaqahs
 }
 ```
 
+### List all currency types
+
+- **Method:** `GET`
+- **Path:** `/api/currency-types`
+- **Tags:** Currency Types
+
+#### Responses
+
+##### Status: 200 Returns a list of currency types
+
+###### Content-Type: application/json
+
+- **`currencyTypes` (required)**
+
+  `array`
+
+  **Items:**
+
+  - **`id` (required)**
+
+    `string`
+
+  - **`name` (required)**
+
+    `string`
+
+  - **`description`**
+
+    `string`
+
+- **`success` (required)**
+
+  `boolean`
+
+**Example:**
+
+```json
+{
+  "success": true,
+  "currencyTypes": [
+    {
+      "id": "",
+      "name": "",
+      "description": ""
+    }
+  ]
+}
+```
+
+### Create a new currency type
+
+- **Method:** `POST`
+- **Path:** `/api/currency-types`
+- **Tags:** Currency Types
+
+#### Request Body
+
+##### Content-Type: application/json
+
+- **`name` (required)**
+
+  `string`
+
+- **`description`**
+
+  `string`
+
+**Example:**
+
+```json
+{
+  "name": "",
+  "description": ""
+}
+```
+
+#### Responses
+
+##### Status: 201 Returns the created currency type
+
+###### Content-Type: application/json
+
+- **`currencyType` (required)**
+
+  `object`
+
+  - **`id` (required)**
+
+    `string`
+
+  - **`name` (required)**
+
+    `string`
+
+  - **`description`**
+
+    `string`
+
+- **`success` (required)**
+
+  `boolean`
+
+**Example:**
+
+```json
+{
+  "success": true,
+  "currencyType": {
+    "id": "",
+    "name": "",
+    "description": ""
+  }
+}
+```
+
+### Get a currency type by ID
+
+- **Method:** `GET`
+- **Path:** `/api/currency-types/{currencyTypeId}`
+- **Tags:** Currency Types
+
+#### Responses
+
+##### Status: 200 Returns the currency type
+
+###### Content-Type: application/json
+
+- **`currencyType` (required)**
+
+  `object`
+
+  - **`id` (required)**
+
+    `string`
+
+  - **`name` (required)**
+
+    `string`
+
+  - **`description`**
+
+    `string`
+
+- **`success` (required)**
+
+  `boolean`
+
+**Example:**
+
+```json
+{
+  "success": true,
+  "currencyType": {
+    "id": "",
+    "name": "",
+    "description": ""
+  }
+}
+```
+
+### Delete a currency type
+
+- **Method:** `DELETE`
+- **Path:** `/api/currency-types/{currencyTypeId}`
+- **Tags:** Currency Types
+
+#### Responses
+
+##### Status: 200 Returns deletion status
+
+###### Content-Type: application/json
+
+- **`deleted` (required)**
+
+  `boolean`
+
+- **`success` (required)**
+
+  `boolean`
+
+**Example:**
+
+```json
+{
+  "success": true,
+  "deleted": true
+}
+```
+
 ### List all currencies
 
 - **Method:** `GET`
@@ -2374,7 +2591,7 @@ API for managing charity boxes and sadaqahs
 
   - **`code` (required)**
 
-    `string`  -  ISO 4217 currency code
+    `string`
 
   - **`id` (required)**
 
@@ -2394,7 +2611,7 @@ API for managing charity boxes and sadaqahs
 
     - **`name` (required)**
 
-      `string`  -  Currency type name
+      `string`
 
     - **`description`**
 
@@ -2406,7 +2623,7 @@ API for managing charity boxes and sadaqahs
 
   - **`lastRateUpdate`**
 
-    `string | null`, format: `date-time`  -  When the rate was last updated
+    `string | null`, format: `date-time`
 
   - **`symbol`**
 
@@ -2414,7 +2631,7 @@ API for managing charity boxes and sadaqahs
 
   - **`usdValue`**
 
-    `number | null`  -  USD value for 1 unit of this currency
+    `number | null`
 
 - **`success` (required)**
 
@@ -2427,18 +2644,18 @@ API for managing charity boxes and sadaqahs
   "success": true,
   "currencies": [
     {
-      "id": "cur_abc123",
-      "code": "USD",
-      "name": "US Dollar",
-      "symbol": "$",
-      "currencyTypeId": "ctyp_abc123",
+      "id": "",
+      "code": "",
+      "name": "",
+      "symbol": "",
+      "currencyTypeId": "",
       "currencyType": {
-        "id": "ctyp_abc123",
-        "name": "Fiat",
-        "description": "Government-issued currency"
+        "id": "",
+        "name": "",
+        "description": ""
       },
-      "usdValue": 1,
-      "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+      "usdValue": null,
+      "lastRateUpdate": null
     }
   ]
 }
@@ -2472,7 +2689,7 @@ API for managing charity boxes and sadaqahs
 
 - **`usdValue`**
 
-  `number`  -  USD value for 1 unit of this currency (optional, will be fetched automatically)
+  `number`
 
 **Example:**
 
@@ -2498,7 +2715,7 @@ API for managing charity boxes and sadaqahs
 
   - **`code` (required)**
 
-    `string`  -  ISO 4217 currency code
+    `string`
 
   - **`id` (required)**
 
@@ -2518,7 +2735,7 @@ API for managing charity boxes and sadaqahs
 
     - **`name` (required)**
 
-      `string`  -  Currency type name
+      `string`
 
     - **`description`**
 
@@ -2530,7 +2747,7 @@ API for managing charity boxes and sadaqahs
 
   - **`lastRateUpdate`**
 
-    `string | null`, format: `date-time`  -  When the rate was last updated
+    `string | null`, format: `date-time`
 
   - **`symbol`**
 
@@ -2538,7 +2755,7 @@ API for managing charity boxes and sadaqahs
 
   - **`usdValue`**
 
-    `number | null`  -  USD value for 1 unit of this currency
+    `number | null`
 
 - **`success` (required)**
 
@@ -2550,18 +2767,18 @@ API for managing charity boxes and sadaqahs
 {
   "success": true,
   "currency": {
-    "id": "cur_abc123",
-    "code": "USD",
-    "name": "US Dollar",
-    "symbol": "$",
-    "currencyTypeId": "ctyp_abc123",
+    "id": "",
+    "code": "",
+    "name": "",
+    "symbol": "",
+    "currencyTypeId": "",
     "currencyType": {
-      "id": "ctyp_abc123",
-      "name": "Fiat",
-      "description": "Government-issued currency"
+      "id": "",
+      "name": "",
+      "description": ""
     },
-    "usdValue": 1,
-    "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+    "usdValue": null,
+    "lastRateUpdate": null
   }
 }
 ```
@@ -2584,7 +2801,7 @@ API for managing charity boxes and sadaqahs
 
   - **`code` (required)**
 
-    `string`  -  ISO 4217 currency code
+    `string`
 
   - **`id` (required)**
 
@@ -2604,7 +2821,7 @@ API for managing charity boxes and sadaqahs
 
     - **`name` (required)**
 
-      `string`  -  Currency type name
+      `string`
 
     - **`description`**
 
@@ -2616,7 +2833,7 @@ API for managing charity boxes and sadaqahs
 
   - **`lastRateUpdate`**
 
-    `string | null`, format: `date-time`  -  When the rate was last updated
+    `string | null`, format: `date-time`
 
   - **`symbol`**
 
@@ -2624,7 +2841,7 @@ API for managing charity boxes and sadaqahs
 
   - **`usdValue`**
 
-    `number | null`  -  USD value for 1 unit of this currency
+    `number | null`
 
 - **`success` (required)**
 
@@ -2636,18 +2853,18 @@ API for managing charity boxes and sadaqahs
 {
   "success": true,
   "currency": {
-    "id": "cur_abc123",
-    "code": "USD",
-    "name": "US Dollar",
-    "symbol": "$",
-    "currencyTypeId": "ctyp_abc123",
+    "id": "",
+    "code": "",
+    "name": "",
+    "symbol": "",
+    "currencyTypeId": "",
     "currencyType": {
-      "id": "ctyp_abc123",
-      "name": "Fiat",
-      "description": "Government-issued currency"
+      "id": "",
+      "name": "",
+      "description": ""
     },
-    "usdValue": 1,
-    "lastRateUpdate": "2024-01-15T10:30:00.000Z"
+    "usdValue": null,
+    "lastRateUpdate": null
   }
 }
 ```
@@ -2723,192 +2940,39 @@ Fetches latest gold prices from external APIs and updates all currency gold valu
 }
 ```
 
-### List all currency types
-
-- **Method:** `GET`
-- **Path:** `/api/currency-types`
-- **Tags:** Currency Types
-
-#### Responses
-
-##### Status: 200 Returns a list of currency types
-
-###### Content-Type: application/json
-
-- **`currencyTypes` (required)**
-
-  `array`
-
-  **Items:**
-
-  - **`id` (required)**
-
-    `string`
-
-  - **`name` (required)**
-
-    `string`  -  Currency type name
-
-  - **`description`**
-
-    `string`
-
-- **`success` (required)**
-
-  `boolean`
-
-**Example:**
-
-```json
-{
-  "success": true,
-  "currencyTypes": [
-    {
-      "id": "ctyp_abc123",
-      "name": "Fiat",
-      "description": "Government-issued currency"
-    }
-  ]
-}
-```
-
-### Create a new currency type
+### Sync cached rates to currencies
 
 - **Method:** `POST`
-- **Path:** `/api/currency-types`
-- **Tags:** Currency Types
+- **Path:** `/api/currencies/sync-cached-rates`
+- **Tags:** Currencies
 
-#### Request Body
-
-##### Content-Type: application/json
-
-- **`name` (required)**
-
-  `string`
-
-- **`description`**
-
-  `string`
-
-**Example:**
-
-```json
-{
-  "name": "",
-  "description": ""
-}
-```
+Syncs rates from currency\_rate\_attempt cache to currency table. Admin only.
 
 #### Responses
 
-##### Status: 201 Returns the created currency type
+##### Status: 200 Returns sync results
 
 ###### Content-Type: application/json
 
-- **`currencyType` (required)**
+- **`skipped` (required)**
 
-  `object`
-
-  - **`id` (required)**
-
-    `string`
-
-  - **`name` (required)**
-
-    `string`  -  Currency type name
-
-  - **`description`**
-
-    `string`
+  `number`
 
 - **`success` (required)**
 
   `boolean`
+
+- **`updated` (required)**
+
+  `number`
 
 **Example:**
 
 ```json
 {
   "success": true,
-  "currencyType": {
-    "id": "ctyp_abc123",
-    "name": "Fiat",
-    "description": "Government-issued currency"
-  }
-}
-```
-
-### Get a currency type by ID
-
-- **Method:** `GET`
-- **Path:** `/api/currency-types/{currencyTypeId}`
-- **Tags:** Currency Types
-
-#### Responses
-
-##### Status: 200 Returns the currency type
-
-###### Content-Type: application/json
-
-- **`currencyType` (required)**
-
-  `object`
-
-  - **`id` (required)**
-
-    `string`
-
-  - **`name` (required)**
-
-    `string`  -  Currency type name
-
-  - **`description`**
-
-    `string`
-
-- **`success` (required)**
-
-  `boolean`
-
-**Example:**
-
-```json
-{
-  "success": true,
-  "currencyType": {
-    "id": "ctyp_abc123",
-    "name": "Fiat",
-    "description": "Government-issued currency"
-  }
-}
-```
-
-### Delete a currency type
-
-- **Method:** `DELETE`
-- **Path:** `/api/currency-types/{currencyTypeId}`
-- **Tags:** Currency Types
-
-#### Responses
-
-##### Status: 200 Returns deletion status
-
-###### Content-Type: application/json
-
-- **`deleted` (required)**
-
-  `boolean`
-
-- **`success` (required)**
-
-  `boolean`
-
-**Example:**
-
-```json
-{
-  "success": true,
-  "deleted": true
+  "updated": 1,
+  "skipped": 1
 }
 ```
 
@@ -13136,11 +13200,11 @@ List all API keys for the authenticated user
 
 * **`rateLimitMax`**
 
-  `number`, default: `10`
+  `number`, default: `1000`
 
 * **`rateLimitTimeWindow`**
 
-  `number`, default: `86400000`
+  `number`, default: `3600000`
 
 * **`refillAmount`**
 
@@ -13185,8 +13249,8 @@ List all API keys for the authenticated user
   "lastRefillAt": "",
   "enabled": true,
   "rateLimitEnabled": true,
-  "rateLimitTimeWindow": 86400000,
-  "rateLimitMax": 10,
+  "rateLimitTimeWindow": 3600000,
+  "rateLimitMax": 1000,
   "requestCount": 0,
   "remaining": 1,
   "lastRequest": "",

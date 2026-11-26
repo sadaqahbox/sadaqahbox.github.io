@@ -41,13 +41,29 @@ export const boxesApi = {
   delete: (id: string): Promise<{ success: boolean }> =>
     api.del(`/boxes/${id}`, SuccessResponseSchema),
 
-  getSadaqahs: async (id: string): Promise<Sadaqah[]> => {
-    const r = await api.get(`/boxes/${id}/sadaqahs`, SadaqahsResponseSchema);
+  getSadaqahs: async (
+    id: string,
+    options: { page?: number; limit?: number } = {}
+  ): Promise<Sadaqah[]> => {
+    const page = options.page ?? 1;
+    const limit = options.limit ?? 100;
+    const r = await api.get(
+      `/boxes/${id}/sadaqahs?page=${page}&limit=${limit}`,
+      SadaqahsResponseSchema
+    );
     return r.sadaqahs;
   },
 
-  getCollections: async (id: string): Promise<Collection[]> => {
-    const r = await api.get(`/boxes/${id}/collections`, CollectionsResponseSchema);
+  getCollections: async (
+    id: string,
+    options: { page?: number; limit?: number } = {}
+  ): Promise<Collection[]> => {
+    const page = options.page ?? 1;
+    const limit = options.limit ?? 100;
+    const r = await api.get(
+      `/boxes/${id}/collections?page=${page}&limit=${limit}`,
+      CollectionsResponseSchema
+    );
     return r.collections;
   },
 
@@ -56,7 +72,10 @@ export const boxesApi = {
     return { box: r.box, collection: r.collection };
   },
 
-  addSadaqah: (boxId: string, data: AddSadaqahBody): Promise<{ success: boolean; sadaqahs: Sadaqah[]; box: Box; message: string }> => {
+  addSadaqah: (
+    boxId: string,
+    data: AddSadaqahBody
+  ): Promise<{ success: boolean; sadaqahs: Sadaqah[]; box: Box; message: string }> => {
     const validated = AddSadaqahBodySchema.parse(data);
     return api.post(`/boxes/${boxId}/sadaqahs`, AddSadaqahResponseSchema, validated);
   },

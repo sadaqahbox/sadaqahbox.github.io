@@ -40,9 +40,8 @@ export const queryClient = new QueryClient({
             refetchOnMount: false,
         },
         mutations: {
-            // Retry mutations only once (idempotent operations)
-            retry: 1,
-            retryDelay: 1000,
+            // Never automatically retry non-idempotent mutations
+            retry: 0,
         },
     },
 });

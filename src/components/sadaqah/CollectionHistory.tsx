@@ -2,13 +2,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { FileDown, Calendar } from "lucide-react";
 import { useState, useMemo } from "react";
 import type { Collection } from "@/types";
@@ -23,6 +16,7 @@ import {
 import { authClient } from "@/lib/auth";
 import { useCurrencies } from "@/hooks";
 import { ListItem } from "@/components/ui/list-item";
+import { PdfViewerDialog } from "@/components/shared/PdfViewerDialog";
 import { motion, AnimatePresence } from "motion/react";
 
 interface CollectionHistoryProps {
@@ -54,14 +48,13 @@ const itemVariants = {
 };
 
 export function CollectionHistory({ collections, boxName }: CollectionHistoryProps) {
-  // Get user's preferred currency
   const { data: session } = authClient.useSession();
   const { data: currencies = [] } = useCurrencies();
 
   const preferredCurrency: PreferredCurrencyInfo | null = useMemo(() => {
     const preferredId = session?.user?.preferredCurrencyId;
     if (!preferredId) return null;
-    const currency = currencies.find(c => c.id === preferredId);
+    const currency = currencies.find((c) => c.id === preferredId);
     if (!currency) return null;
     return {
       code: currency.code,
@@ -70,6 +63,7 @@ export function CollectionHistory({ collections, boxName }: CollectionHistoryPro
       usdValue: currency.usdValue,
     };
   }, [session?.user?.preferredCurrencyId, currencies]);
+
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfTitle, setPdfTitle] = useState<string>("PDF Viewer");
 
@@ -78,17 +72,13 @@ export function CollectionHistory({ collections, boxName }: CollectionHistoryPro
     setPdfTitle(title.replace("Receipt", "Collection"));
   };
 
-  const handleClosePdf = () => {
-    setPdfUrl(null);
-  };
-
   if (collections.length === 0) {
     return (
       <Card className="border-dashed">
         <CardContent className="flex flex-col items-center justify-center py-12 text-center">
           <p className="text-muted-foreground text-sm">No collections yet.</p>
           <p className="text-muted-foreground text-xs">
-            Use the "Collect" button to empty this box.
+            Use the &quot;Collect&quot; button to empty this box.
           </p>
         </CardContent>
       </Card>
@@ -111,7 +101,12 @@ export function CollectionHistory({ collections, boxName }: CollectionHistoryPro
               </p>
             </div>
             <Button
-              onClick={async () => handleShowPdf(await generateAllCollectionsPDF(collections, boxName, preferredCurrency), `${boxName} - All Collections`)}
+              onClick={async () =>
+                handleShowPdf(
+                  await generateAllCollectionsPDF(collections, boxName, preferredCurrency),
+                  `${boxName} - All Collections`
+                )
+              }
               className="gap-2"
             >
               <FileDown className="h-4 w-4" />
@@ -132,14 +127,25 @@ export function CollectionHistory({ collections, boxName }: CollectionHistoryPro
                   <ListItem
                     icon="logo"
                     title={`${collection.totalValue.toFixed(6).replace(/\.?0+$/, "")} ${getCurrencyCode(collection)}`}
-                    subtitle={collection.totalValueExtra && Object.keys(collection.totalValueExtra).length > 0
-                      ? `+ ${Object.values(collection.totalValueExtra).reduce((sum, v) => sum + v.total, 0).toFixed(6).replace(/\.?0+$/, "")} extra`
-                      : undefined
+                    subtitle={
+                      collection.totalValueExtra &&
+                      Object.keys(collection.totalValueExtra).length > 0
+                        ? `+ ${Object.values(collection.totalValueExtra)
+                            .reduce((sum, v) => sum + v.total, 0)
+                            .toFixed(6)
+                            .replace(/\.?0+$/, "")} extra`
+                        : undefined
                     }
-                    onClick={async () => handleShowPdf(
-                      await generateSingleCollectionPDF(collection, boxName, preferredCurrency),
-                      `Collection - ${formatDateShortForPDF(collection.emptiedAt)}`
-                    )}
+                    onClick={async () =>
+                      handleShowPdf(
+                        await generateSingleCollectionPDF(
+                          collection,
+                          boxName,
+                          preferredCurrency
+                        ),
+                        `Collection - ${formatDateShortForPDF(collection.emptiedAt)}`
+                      )
+                    }
                     action={
                       <Button
                         variant="ghost"
@@ -147,7 +153,11 @@ export function CollectionHistory({ collections, boxName }: CollectionHistoryPro
                         onClick={async (e) => {
                           e.stopPropagation();
                           handleShowPdf(
-                            await generateSingleCollectionPDF(collection, boxName, preferredCurrency),
+                            await generateSingleCollectionPDF(
+                              collection,
+                              boxName,
+                              preferredCurrency
+                            ),
                             `Collection - ${formatDateShortForPDF(collection.emptiedAt)}`
                           );
                         }}
@@ -174,50 +184,11 @@ export function CollectionHistory({ collections, boxName }: CollectionHistoryPro
         </ScrollArea>
       </Card>
 
-      {/* PDF Viewer Dialog */}
-      <Dialog open={!!pdfUrl} onOpenChange={(open) => !open && handleClosePdf()}>
-        <DialogContent className="max-w-5xl h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileDown className="h-5 w-5" />
-              {pdfTitle}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 bg-muted rounded-lg overflow-hidden">
-            {pdfUrl && (
-              <object
-                data={pdfUrl}
-                type="application/pdf"
-                className="w-full h-full"
-              >
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center p-8">
-                    <FileDown className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                    <p className="text-muted-foreground mb-4">PDF could not be displayed</p>
-                    <Button
-                      variant="outline"
-                      onClick={() => window.open(pdfUrl, "_blank")}
-                    >
-                      Open in New Tab
-                    </Button>
-                  </div>
-                </div>
-              </object>
-            )}
-          </div>
-          <div className="flex justify-between items-center pt-4 border-t">
-            <p className="text-sm text-muted-foreground">
-              A5 Portrait • SadaqahBox Collection
-            </p>
-            <Button
-              onClick={() => pdfUrl && window.open(pdfUrl, "_blank")}
-            >
-              <FileDown className="h-4 w-4 mr-2" />
-              Download
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PdfViewerDialog
+        pdfUrl={pdfUrl}
+        title={pdfTitle}
+        onClose={() => setPdfUrl(null)}
+      />
     </>
   );
 }

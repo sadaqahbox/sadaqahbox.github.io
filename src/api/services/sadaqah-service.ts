@@ -2,21 +2,32 @@
  * Sadaqah Service
  *
  * Business logic for sadaqah operations.
- * Uses Repository pattern for data access.
+ * Supports creating multiple separate rows when amount > 1.
  */
 
-import { eq, sql } from "drizzle-orm";
-import { BaseService, createServiceFactory } from "./base-service";
-import { SadaqahRepository, BoxRepository, CurrencyRepository } from "../repositories";
+import { eq } from "drizzle-orm";
+import type { Context } from "hono";
+import { getDbFromContext, type Database } from "../../db";
+import { BaseService } from "./base-service";
+import {
+  SadaqahRepository,
+  BoxRepository,
+  CurrencyRepository,
+} from "../repositories";
 import type { TotalValueExtra } from "../repositories/box.repository";
 import { ExchangeRateService } from "./exchange-rate-service";
-import { sadaqahs, boxes, currencies } from "../../db/schema";
-import type { Sadaqah, Box, Currency } from "../schemas";
-import { DEFAULT_PAGE, DEFAULT_LIMIT } from "../config/constants";
-import { DEFAULT_SADAQAH_VALUE, DEFAULT_SADAQAH_AMOUNT, MAX_SADAQAH_AMOUNT } from "../domain/constants";
+import type { RateProviderConfig } from "./rate-providers";
+import { sadaqahs, boxes } from "../../db/schema";
+import type { Sadaqah, Box } from "../schemas";
+import { DEFAULT_PAGE, DEFAULT_LIMIT, DEFAULT_BASE_CURRENCY_CODE } from "../config/constants";
+import {
+  DEFAULT_SADAQAH_VALUE,
+  DEFAULT_SADAQAH_AMOUNT,
+  MAX_SADAQAH_AMOUNT,
+} from "../domain/constants";
 import { generateSadaqahId } from "../shared/id-generator";
 import { dbBatch } from "../shared/transaction";
-import { SadaqahNotFoundError, BoxNotFoundError, ValidationError } from "../errors";
+import { ValidationError } from "../errors";
 import { logger } from "../shared/logger";
 
 export interface AddSadaqahInput {
@@ -34,7 +45,7 @@ export interface ListSadaqahsOptions {
 }
 
 export interface AddSadaqahResult {
-  sadaqah: Sadaqah;
+  sadaqahs: Sadaqah[];
   updatedBox: Box;
 }
 
@@ -43,380 +54,224 @@ export interface DeleteSadaqahResult {
   updatedBox?: Box;
 }
 
+interface CurrencyRateInfo {
+  id: string;
+  code: string;
+  name: string;
+  usdValue?: number | null;
+}
+
+// SQLite/D1 caps bound parameters per statement (~100 params); 6 columns per row -> 15 rows per INSERT
+const SADAQAH_INSERT_CHUNK_SIZE = 15;
+
 /**
- * Convert a value from one currency to another using USD as the base
- * @param value - The value to convert
- * @param fromCurrency - The source currency (must have usdValue - how many USD one unit is worth)
- * @param toCurrency - The target currency (must have usdValue - how many USD one unit is worth)
- * @returns The converted value, or null if conversion is not possible
+ * Convert a value from one currency to another using USD as the pivot.
+ * Returns null when either currency lacks a valid USD rate.
  */
-function convertCurrency(
+export function convertCurrency(
   value: number,
   fromCurrency: { code: string; usdValue?: number | null },
   toCurrency: { code: string; usdValue?: number | null }
 ): number | null {
-  // If either currency doesn't have a USD value, return null (conversion not possible)
   if (!fromCurrency.usdValue || !toCurrency.usdValue) {
     return null;
   }
-  
-  // usdValue represents how many USD one unit of the currency is worth
-  // Step 1: Convert from source currency to USD
-  // If 1 Gold = 2000 USD, then valueInUsd = goldAmount * 2000
-  const valueInUsd = value * fromCurrency.usdValue;
-  
-  // Step 2: Convert from USD to target currency
-  // If 1 Gold = 2000 USD, then goldAmount = usdAmount / 2000
-  const convertedValue = valueInUsd / toCurrency.usdValue;
-  
-  return convertedValue;
+  return (value * fromCurrency.usdValue) / toCurrency.usdValue;
 }
 
 export class SadaqahService extends BaseService {
-  private get sadaqahRepo() {
-    return new SadaqahRepository(this.db);
-  }
+  private readonly sadaqahRepo = new SadaqahRepository(this.db);
+  private readonly boxRepo = new BoxRepository(this.db);
+  private readonly currencyRepo = new CurrencyRepository(this.db);
+  private readonly rateService: ExchangeRateService;
 
-  private get boxRepo() {
-    return new BoxRepository(this.db);
-  }
-
-  private get currencyRepo() {
-    return new CurrencyRepository(this.db);
-  }
-
-  private get rateService() {
-    return ExchangeRateService.getInstance(this.db);
+  constructor(db: Database, env?: RateProviderConfig) {
+    super(db);
+    this.rateService = new ExchangeRateService(db, env);
   }
 
   /**
-   * Get currency with usdValue
-   * Uses granular per-currency rate limiting
-   * @returns Currency with usdValue, or currency without usdValue if rate is not available
+   * Fetch currency and attempt to populate its usdValue if missing (respecting 1h cooldown).
    */
-  private async getCurrencyWithRate(currencyId: string): Promise<{ id: string; code: string; name: string; usdValue?: number | null }> {
-    // First check if currency exists
+  private async getCurrencyWithRate(
+    currencyId: string,
+    waitUntil?: (promise: Promise<unknown>) => void
+  ): Promise<CurrencyRateInfo> {
     const currency = await this.currencyRepo.findById(currencyId);
     if (!currency) {
       throw new ValidationError(`Currency not found: ${currencyId}`);
     }
-    
-    // If usdValue exists in database, return it
+
     if (currency.usdValue !== null && currency.usdValue !== undefined) {
       return currency;
     }
-    
-    // Check if we can fetch this specific currency (granular rate limiting)
+
     const canFetch = await this.rateService.canFetchRateForCurrency(currency.code);
-    
     if (!canFetch) {
       logger.info("Currency rate fetch skipped (cooldown active)", {
         currencyId,
-        code: currency.code
+        code: currency.code,
       });
-      // Return currency without usdValue - value will be stored in totalValueExtra
       return currency;
     }
-    
-    // Try to fetch rate for this specific currency
+
     logger.info("Fetching rate for currency", { currencyId, code: currency.code });
-    
+
     try {
-      // Fetch rate for just this currency (granular approach)
       const result = await this.rateService.fetchRatesForCurrencies([currency.code]);
-      
-      logger.info("Rate fetch result", {
-        code: currency.code,
-        fromCache: result.fromCache,
-        newlyFetched: result.newlyFetched,
-        notFound: result.notFound,
-        errors: result.errors,
-      });
-      
-      // Check if we got the rate
       const usdValue = result.usdRates.get(currency.code);
-      
+
       if (usdValue !== undefined) {
-        // Update the database in the background
-        this.rateService.updateCurrencyValues().catch(err => {
-          logger.error("Background rate update failed", { currencyId }, err instanceof Error ? err : new Error(String(err)));
+        const bgUpdate = this.rateService.updateCurrencyValues().catch((err) => {
+          logger.error(
+            "Background rate update failed",
+            { currencyId },
+            err instanceof Error ? err : new Error(String(err))
+          );
         });
-        
-        // Clear the currency cache
+
+        if (waitUntil) {
+          waitUntil(bgUpdate);
+        } else {
+          await bgUpdate;
+        }
+
         const { currencyCache } = await import("../shared/cache");
         currencyCache.clear();
-        
-        logger.info("Currency rate found", { code: currency.code, usdValue, source: result.fromCache.includes(currency.code) ? "cache" : "api" });
-        
-        return {
-          ...currency,
-          usdValue,
-        };
+
+        return { ...currency, usdValue };
       }
-      
-      // Rate not found - this currency is now in cooldown for 1 hour
-      logger.warn("Currency rate not found, marked for cooldown", { code: currency.code, currencyId });
+
+      logger.warn("Currency rate not found, marked for cooldown", {
+        code: currency.code,
+        currencyId,
+      });
       return currency;
-      
     } catch (error) {
-      // Log error but return currency without usdValue
-      logger.error("Failed to fetch rate, value will be stored in totalValueExtra", { currencyId }, error instanceof Error ? error : new Error(String(error)));
+      logger.error(
+        "Failed to fetch rate, value will be stored in totalValueExtra",
+        { currencyId },
+        error instanceof Error ? error : new Error(String(error))
+      );
       return currency;
     }
   }
 
+  private async resolveBaseCurrency(
+    box: Box,
+    waitUntil?: (promise: Promise<unknown>) => void
+  ): Promise<CurrencyRateInfo> {
+    if (box.baseCurrency) {
+      const base: CurrencyRateInfo = {
+        id: box.baseCurrency.id,
+        code: box.baseCurrency.code,
+        name: box.baseCurrency.name,
+        usdValue: box.baseCurrency.usdValue ?? null,
+      };
+      if (base.usdValue === null && box.baseCurrencyId) {
+        return this.getCurrencyWithRate(box.baseCurrencyId, waitUntil);
+      }
+      return base;
+    }
+    if (box.baseCurrencyId) {
+      return this.getCurrencyWithRate(box.baseCurrencyId, waitUntil);
+    }
+    throw new ValidationError("Box has no base currency set");
+  }
+
   /**
-   * Add a single sadaqah to a box
-   * If conversion is not possible, stores value in totalValueExtra
+   * Add one or more sadaqahs to a box.
+   * When amount > 1, creates `amount` separate rows in `sadaqah` and increments `box.count` by `amount`.
    */
   async addSadaqah(
     boxId: string,
     input: AddSadaqahInput,
-    userId: string
+    userId: string,
+    waitUntil?: (promise: Promise<unknown>) => void
   ): Promise<AddSadaqahResult | null> {
-    // Verify box ownership and get with relations for baseCurrency
     const box = await this.boxRepo.findByIdWithRelations(boxId, userId);
     if (!box) return null;
 
-    // Calculate value
-    const value = input.value ?? input.amount ?? DEFAULT_SADAQAH_VALUE;
-
-    // Use provided currency ID or fall back to box's base currency
-    const currencyId = input.currencyId || box.baseCurrencyId || "cur_default";
-
-    // Get currencies for conversion (with rate fetching if needed)
-    const sadaqahCurrency = await this.getCurrencyWithRate(currencyId);
-    
-    // Get base currency with rate
-    let baseCurrency: { id: string; code: string; name: string; usdValue?: number | null };
-    if (box.baseCurrency) {
-      // baseCurrency from box already has usdValue from the relation
-      baseCurrency = {
-        id: box.baseCurrency.id,
-        code: box.baseCurrency.code,
-        name: box.baseCurrency.name,
-        usdValue: box.baseCurrency.usdValue ?? null,
-      };
-      // If usdValue is missing, try to fetch it
-      if (baseCurrency.usdValue === null && box.baseCurrencyId) {
-        baseCurrency = await this.getCurrencyWithRate(box.baseCurrencyId);
-      }
-    } else if (box.baseCurrencyId) {
-      baseCurrency = await this.getCurrencyWithRate(box.baseCurrencyId);
-    } else {
-      throw new ValidationError("Box has no base currency set");
-    }
-    
-    // Determine if we can convert
-    let valueInBaseCurrency: number | null = null;
-    let shouldStoreInExtra = false;
-    
-    if (currencyId === box.baseCurrencyId) {
-      // Same currency, no conversion needed
-      valueInBaseCurrency = value;
-    } else if (!sadaqahCurrency.usdValue || !baseCurrency.usdValue) {
-      // Cannot convert - store in totalValueExtra
-      shouldStoreInExtra = true;
-      logger.info("Cannot convert currency, storing in totalValueExtra", {
-        sadaqahCurrency: sadaqahCurrency.code,
-        sadaqahUsdValue: sadaqahCurrency.usdValue,
-        baseCurrency: baseCurrency.code,
-        baseUsdValue: baseCurrency.usdValue,
-        value,
-      });
-    } else {
-      // Can convert
-      const converted = convertCurrency(value, sadaqahCurrency, baseCurrency);
-      if (converted === null) {
-        shouldStoreInExtra = true;
-        logger.info("Conversion returned null, storing in totalValueExtra", {
-          sadaqahCurrency: sadaqahCurrency.code,
-          baseCurrency: baseCurrency.code,
-          value,
-        });
-      } else {
-        valueInBaseCurrency = converted;
-        logger.info("Converted sadaqah value", {
-          originalValue: value,
-          originalCurrency: sadaqahCurrency.code,
-          convertedValue: valueInBaseCurrency,
-          baseCurrency: baseCurrency.code,
-          sadaqahUsdValue: sadaqahCurrency.usdValue,
-          baseUsdValue: baseCurrency.usdValue,
-        });
-      }
-    }
-
-    const timestamp = new Date();
-    const id = generateSadaqahId();
-
-    // Create sadaqah and update box counters in a transaction
-    await dbBatch(this.db, async (b) => {
-      b.add(this.db.insert(sadaqahs).values({
-        id,
-        boxId,
-        value,
-        currencyId,
-        userId,
-        createdAt: timestamp,
-      }));
-
-      const newCount = box.count + 1;
-      const boxCurrencyId = box.currencyId || currencyId;
-
-      if (shouldStoreInExtra) {
-        // Store in totalValueExtra
-        const currentExtra = box.totalValueExtra || {};
-        const existingEntry = currentExtra[currencyId];
-        const newTotal = (existingEntry?.total || 0) + value;
-        
-        const newTotalValueExtra: TotalValueExtra = {
-          ...currentExtra,
-          [currencyId]: {
-            total: newTotal,
-            code: sadaqahCurrency.code,
-            name: sadaqahCurrency.name,
-          },
-        };
-
-        b.add(this.db.update(boxes).set({
-          count: newCount,
-          totalValueExtra: newTotalValueExtra,
-          currencyId: boxCurrencyId,
-          updatedAt: timestamp,
-        }).where(eq(boxes.id, boxId)));
-      } else {
-        // Normal update with converted value
-        const newTotalValue = box.totalValue + (valueInBaseCurrency || 0);
-        b.add(this.db.update(boxes).set({
-          count: newCount,
-          totalValue: newTotalValue,
-          currencyId: boxCurrencyId,
-          updatedAt: timestamp,
-        }).where(eq(boxes.id, boxId)));
-      }
-    });
-
-    // Get updated box
-    const updatedBox = await this.boxRepo.findByIdWithRelations(boxId, userId);
-
-    return {
-      sadaqah: {
-        id,
-        boxId,
-        value,
-        currencyId,
-        userId,
-        createdAt: timestamp.toISOString(),
-      },
-      updatedBox: updatedBox!,
-    };
-  }
-
-  /**
-   * Add multiple sadaqahs at once (batch operation)
-   * If conversion is not possible, stores value in totalValueExtra
-   */
-  async addMultiple(
-    boxId: string,
-    input: AddSadaqahInput,
-    userId: string
-  ): Promise<AddSadaqahResult | null> {
-    // Verify box ownership
-    const box = await this.boxRepo.findByIdWithRelations(boxId, userId);
-    if (!box) return null;
-
-    const amount = Math.min(
-      Math.max(1, input.amount || DEFAULT_SADAQAH_AMOUNT),
+    const count = Math.min(
+      Math.max(1, Math.floor(input.amount ?? DEFAULT_SADAQAH_AMOUNT)),
       MAX_SADAQAH_AMOUNT
     );
-    const valuePerUnit = input.value || DEFAULT_SADAQAH_VALUE;
-    const totalValue = valuePerUnit * amount;
+    const unitValue = input.value ?? DEFAULT_SADAQAH_VALUE;
+    const totalInputValue = unitValue * count;
 
-    const currencyId = input.currencyId || box.baseCurrencyId || "cur_default";
-
-    // Get currencies for conversion (with rate fetching if needed)
-    const sadaqahCurrency = await this.getCurrencyWithRate(currencyId);
-    
-    // Get base currency with rate
-    let baseCurrency: { id: string; code: string; name: string; usdValue?: number | null };
-    if (box.baseCurrency) {
-      baseCurrency = {
-        id: box.baseCurrency.id,
-        code: box.baseCurrency.code,
-        name: box.baseCurrency.name,
-        usdValue: box.baseCurrency.usdValue ?? null,
-      };
-      if (baseCurrency.usdValue === null && box.baseCurrencyId) {
-        baseCurrency = await this.getCurrencyWithRate(box.baseCurrencyId);
-      }
-    } else if (box.baseCurrencyId) {
-      baseCurrency = await this.getCurrencyWithRate(box.baseCurrencyId);
-    } else {
-      throw new ValidationError("Box has no base currency set");
+    let currencyId = input.currencyId || box.baseCurrencyId || null;
+    if (!currencyId) {
+      const defaultCurrency = await this.currencyRepo.findByCode(DEFAULT_BASE_CURRENCY_CODE);
+      currencyId = defaultCurrency?.id ?? "cur_100";
     }
-    
-    // Determine if we can convert
+
+    const sadaqahCurrency = await this.getCurrencyWithRate(currencyId, waitUntil);
+    const baseCurrency = await this.resolveBaseCurrency(box, waitUntil);
+
     let totalValueInBaseCurrency: number | null = null;
     let shouldStoreInExtra = false;
-    
+
     if (currencyId === box.baseCurrencyId) {
-      // Same currency, no conversion needed
-      totalValueInBaseCurrency = totalValue;
-    } else if (!sadaqahCurrency.usdValue || !baseCurrency.usdValue) {
-      // Cannot convert - store in totalValueExtra
-      shouldStoreInExtra = true;
-      logger.info("Cannot convert currency (batch), storing in totalValueExtra", {
-        sadaqahCurrency: sadaqahCurrency.code,
-        sadaqahUsdValue: sadaqahCurrency.usdValue,
-        baseCurrency: baseCurrency.code,
-        baseUsdValue: baseCurrency.usdValue,
-        totalValue,
-      });
+      totalValueInBaseCurrency = totalInputValue;
     } else {
-      // Can convert
-      const converted = convertCurrency(totalValue, sadaqahCurrency, baseCurrency);
+      const converted = convertCurrency(totalInputValue, sadaqahCurrency, baseCurrency);
       if (converted === null) {
         shouldStoreInExtra = true;
-        logger.info("Conversion returned null (batch), storing in totalValueExtra", {
+        logger.info("Cannot convert currency, storing in totalValueExtra", {
           sadaqahCurrency: sadaqahCurrency.code,
           baseCurrency: baseCurrency.code,
-          totalValue,
+          totalInputValue,
         });
       } else {
         totalValueInBaseCurrency = converted;
-        logger.info("Converted sadaqah value (batch)", {
-          originalValue: totalValue,
-          originalCurrency: sadaqahCurrency.code,
-          convertedValue: totalValueInBaseCurrency,
-          baseCurrency: baseCurrency.code,
-        });
       }
     }
 
     const timestamp = new Date();
-    const id = generateSadaqahId();
+    const createdRows: Sadaqah[] = [];
+    const insertRows: Array<{
+      id: string;
+      boxId: string;
+      value: number;
+      currencyId: string;
+      userId: string;
+      createdAt: Date;
+    }> = [];
 
-    // Create sadaqah and update box counters
-    await dbBatch(this.db, async (b) => {
-      b.add(this.db.insert(sadaqahs).values({
+    for (let i = 0; i < count; i++) {
+      const id = generateSadaqahId(count > 1 ? i : undefined);
+      insertRows.push({
         id,
         boxId,
-        value: totalValue,
+        value: unitValue,
         currencyId,
         userId,
         createdAt: timestamp,
-      }));
+      });
+      createdRows.push({
+        id,
+        boxId,
+        value: unitValue,
+        currencyId,
+        userId,
+        createdAt: timestamp.toISOString(),
+      });
+    }
 
-      const newCount = box.count + 1;
+    await dbBatch(this.db, async (b) => {
+      for (let i = 0; i < insertRows.length; i += SADAQAH_INSERT_CHUNK_SIZE) {
+        const chunk = insertRows.slice(i, i + SADAQAH_INSERT_CHUNK_SIZE);
+        b.add(this.db.insert(sadaqahs).values(chunk));
+      }
+
+      const newCount = box.count + count;
       const boxCurrencyId = box.currencyId || currencyId;
 
       if (shouldStoreInExtra) {
-        // Store in totalValueExtra
         const currentExtra = box.totalValueExtra || {};
         const existingEntry = currentExtra[currencyId];
-        const newTotal = (existingEntry?.total || 0) + totalValue;
-        
+        const newTotal = (existingEntry?.total || 0) + totalInputValue;
+
         const newTotalValueExtra: TotalValueExtra = {
           ...currentExtra,
           [currencyId]: {
@@ -426,142 +281,107 @@ export class SadaqahService extends BaseService {
           },
         };
 
-        b.add(this.db.update(boxes).set({
-          count: newCount,
-          totalValueExtra: newTotalValueExtra,
-          currencyId: boxCurrencyId,
-          updatedAt: timestamp,
-        }).where(eq(boxes.id, boxId)));
+        b.add(
+          this.db
+            .update(boxes)
+            .set({
+              count: newCount,
+              totalValueExtra: newTotalValueExtra,
+              currencyId: boxCurrencyId,
+              updatedAt: timestamp,
+            })
+            .where(eq(boxes.id, boxId))
+        );
       } else {
-        // Normal update with converted value
         const newTotalValue = box.totalValue + (totalValueInBaseCurrency || 0);
-        b.add(this.db.update(boxes).set({
-          count: newCount,
-          totalValue: newTotalValue,
-          currencyId: boxCurrencyId,
-          updatedAt: timestamp,
-        }).where(eq(boxes.id, boxId)));
+        b.add(
+          this.db
+            .update(boxes)
+            .set({
+              count: newCount,
+              totalValue: newTotalValue,
+              currencyId: boxCurrencyId,
+              updatedAt: timestamp,
+            })
+            .where(eq(boxes.id, boxId))
+        );
       }
     });
 
-    // Get updated box
     const updatedBox = await this.boxRepo.findByIdWithRelations(boxId, userId);
 
     return {
-      sadaqah: {
-        id,
-        boxId,
-        value: totalValue,
-        currencyId,
-        userId,
-        createdAt: timestamp.toISOString(),
-      },
+      sadaqahs: createdRows,
       updatedBox: updatedBox!,
     };
   }
 
   /**
-   * List sadaqahs for a box with pagination
+   * List sadaqahs for a box with pagination (requires box ownership verification)
    */
   async listSadaqahs(
     boxId: string,
     options: ListSadaqahsOptions = {},
-    userId?: string
-  ): Promise<{ sadaqahs: Sadaqah[]; total: number }> {
+    userId: string
+  ): Promise<{ sadaqahs: Sadaqah[]; total: number } | null> {
     const { page = DEFAULT_PAGE, limit = DEFAULT_LIMIT, from, to } = options;
 
-    // Verify box ownership if userId provided
-    if (userId) {
-      const box = await this.boxRepo.findById(boxId, userId);
-      if (!box) {
-        return { sadaqahs: [], total: 0 };
-      }
+    const box = await this.boxRepo.findById(boxId, userId);
+    if (!box) {
+      return null;
     }
 
-    const result = await this.sadaqahRepo.findByBoxIdWithRelations(boxId, { page, limit, from, to });
-    return {
-      sadaqahs: result.sadaqahs,
-      total: result.total,
-    };
+    return this.sadaqahRepo.findByBoxIdWithRelations(boxId, {
+      page,
+      limit,
+      from,
+      to,
+    });
   }
 
   /**
-   * Delete a sadaqah
-   * Handles both totalValue and totalValueExtra
+   * Delete a sadaqah and update box counters/totals
    */
   async deleteSadaqah(
     sadaqahId: string,
     userId: string
   ): Promise<DeleteSadaqahResult> {
-    // First get the sadaqah to find its boxId
     const sadaqah = await this.sadaqahRepo.findById(sadaqahId);
     if (!sadaqah || sadaqah.userId !== userId) {
       return { deleted: false };
     }
 
-    // Get the box with relations for baseCurrency
-    const box = await this.boxRepo.findByIdWithRelations(sadaqah.boxId);
+    const box = await this.boxRepo.findByIdWithRelations(sadaqah.boxId, userId);
     if (!box) {
       return { deleted: false };
     }
 
-    // Check if this sadaqah was stored in totalValueExtra
     const extraEntry = box.totalValueExtra?.[sadaqah.currencyId];
-    const wasStoredInExtra = extraEntry !== undefined;
-
-    // Get currencies for conversion (with rate fetching if needed)
     const sadaqahCurrency = await this.getCurrencyWithRate(sadaqah.currencyId).catch(() => null);
-    
-    // Get base currency with rate
-    let baseCurrency: { id: string; code: string; name: string; usdValue?: number | null } | null = null;
-    if (box.baseCurrency) {
-      baseCurrency = {
-        id: box.baseCurrency.id,
-        code: box.baseCurrency.code,
-        name: box.baseCurrency.name,
-        usdValue: box.baseCurrency.usdValue ?? null,
-      };
-      if (baseCurrency.usdValue === null && box.baseCurrencyId) {
-        baseCurrency = await this.getCurrencyWithRate(box.baseCurrencyId).catch(() => null);
-      }
-    } else if (box.baseCurrencyId) {
-      baseCurrency = await this.getCurrencyWithRate(box.baseCurrencyId).catch(() => null);
-    }
-    
-    // Determine if we should subtract from totalValueExtra or totalValue
-    let shouldSubtractFromExtra = wasStoredInExtra;
-    
-    // If not in extra, check if conversion is possible
+    const baseCurrency = await this.resolveBaseCurrency(box).catch(() => null);
+
     let valueInBaseCurrency: number | null = null;
-    if (!shouldSubtractFromExtra) {
-      if (sadaqah.currencyId === box.baseCurrencyId) {
-        valueInBaseCurrency = sadaqah.value;
-      } else if (sadaqahCurrency && baseCurrency && sadaqahCurrency.usdValue && baseCurrency.usdValue) {
-        const converted = convertCurrency(sadaqah.value, sadaqahCurrency, baseCurrency);
-        if (converted !== null) {
-          valueInBaseCurrency = converted;
-        } else {
-          // Conversion not possible now, but might have been when added
-          // Check if it's in extra
-          shouldSubtractFromExtra = true;
-        }
-      } else {
-        // No conversion possible, check if it's in extra
-        shouldSubtractFromExtra = true;
-      }
+    if (sadaqah.currencyId === box.baseCurrencyId) {
+      valueInBaseCurrency = sadaqah.value;
+    } else if (sadaqahCurrency && baseCurrency) {
+      valueInBaseCurrency = convertCurrency(sadaqah.value, sadaqahCurrency, baseCurrency);
     }
 
-    // Delete sadaqah and update box counters in a transaction
+    // Prefer subtracting from totalValueExtra when entry exists and either rate is unavailable or extra covers it while totalValue doesn't
+    const shouldSubtractFromExtra =
+      extraEntry !== undefined &&
+      (valueInBaseCurrency === null ||
+        (extraEntry.total >= sadaqah.value && box.totalValue < valueInBaseCurrency));
+
     await dbBatch(this.db, async (b) => {
       b.add(this.db.delete(sadaqahs).where(eq(sadaqahs.id, sadaqahId)));
 
       const newCount = Math.max(0, box.count - 1);
 
       if (shouldSubtractFromExtra && box.totalValueExtra) {
-        // Subtract from totalValueExtra
         const currentExtra = { ...box.totalValueExtra };
         const currentEntry = currentExtra[sadaqah.currencyId];
-        
+
         if (currentEntry) {
           const newTotal = currentEntry.total - sadaqah.value;
           if (newTotal <= 0) {
@@ -573,27 +393,36 @@ export class SadaqahService extends BaseService {
             };
           }
         }
-        
-        const newTotalValueExtra = Object.keys(currentExtra).length > 0 ? currentExtra : null;
-        
-        b.add(this.db.update(boxes).set({
-          count: newCount,
-          totalValueExtra: newTotalValueExtra,
-          updatedAt: new Date(),
-        }).where(eq(boxes.id, sadaqah.boxId)));
+
+        const newTotalValueExtra =
+          Object.keys(currentExtra).length > 0 ? currentExtra : null;
+
+        b.add(
+          this.db
+            .update(boxes)
+            .set({
+              count: newCount,
+              totalValueExtra: newTotalValueExtra,
+              updatedAt: new Date(),
+            })
+            .where(eq(boxes.id, sadaqah.boxId))
+        );
       } else {
-        // Subtract from totalValue
         const newTotalValue = Math.max(0, box.totalValue - (valueInBaseCurrency || 0));
 
-        b.add(this.db.update(boxes).set({
-          count: newCount,
-          totalValue: newTotalValue,
-          updatedAt: new Date(),
-        }).where(eq(boxes.id, sadaqah.boxId)));
+        b.add(
+          this.db
+            .update(boxes)
+            .set({
+              count: newCount,
+              totalValue: newTotalValue,
+              updatedAt: new Date(),
+            })
+            .where(eq(boxes.id, sadaqah.boxId))
+        );
       }
     });
 
-    // Get updated box
     const updatedBox = await this.boxRepo.findByIdWithRelations(sadaqah.boxId, userId);
 
     return { deleted: true, updatedBox: updatedBox || undefined };
@@ -604,16 +433,13 @@ export class SadaqahService extends BaseService {
    */
   async getSadaqah(sadaqahId: string, userId?: string): Promise<Sadaqah | null> {
     const sadaqah = await this.sadaqahRepo.findByIdWithRelations(sadaqahId);
-    
     if (!sadaqah) return null;
-    
-    // Verify ownership if userId provided
-    if (userId && sadaqah.userId !== userId) {
-      return null;
-    }
-    
+    if (userId && sadaqah.userId !== userId) return null;
     return sadaqah;
   }
 }
 
-export const getSadaqahService = createServiceFactory(SadaqahService);
+export function getSadaqahService(c: Context<{ Bindings: Env }>): SadaqahService {
+  const env = c.env as unknown as RateProviderConfig;
+  return new SadaqahService(getDbFromContext(c), env);
+}

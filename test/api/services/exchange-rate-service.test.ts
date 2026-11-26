@@ -164,14 +164,15 @@ describe("Round-trip conversion", () => {
 // ============== ExchangeRateService Unit Tests ==============
 
 describe("ExchangeRateService", () => {
-  describe("getInstance", () => {
-    test("should return singleton instance", () => {
-      const mockDb = {} as any;
-      
-      const instance1 = ExchangeRateService.getInstance(mockDb);
-      const instance2 = ExchangeRateService.getInstance(mockDb);
-      
-      expect(instance1).toBe(instance2);
+  describe("per-request instantiation", () => {
+    test("should create distinct instances per db binding", () => {
+      const mockDb1 = {} as any;
+      const mockDb2 = {} as any;
+
+      const instance1 = new ExchangeRateService(mockDb1);
+      const instance2 = new ExchangeRateService(mockDb2);
+
+      expect(instance1).not.toBe(instance2);
     });
   });
 

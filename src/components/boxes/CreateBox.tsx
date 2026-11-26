@@ -1,67 +1,67 @@
 import { useState, useEffect } from "react";
-import { currenciesApi } from "@/api/client";
+import { useCurrencies } from "@/hooks";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { X, Plus } from "lucide-react";
-import type { Box, Currency } from "@/types";
+import type { Box } from "@/types";
 import type { CreateBoxBody } from "@/api/client";
-import { DEFAULT_BASE_CURRENCY_CODE } from "@/api/config";
+import type { UseMutateFunction } from "@tanstack/react-query";
+import { DEFAULT_BASE_CURRENCY_CODE } from "@/shared/constants";
 
 interface CreateBoxProps {
   onCreated: (box: Box) => void;
   onCancel: () => void;
-  createBox?: (data: CreateBoxBody) => void;
+  createBox: UseMutateFunction<Box, Error, CreateBoxBody>;
   isCreating?: boolean;
 }
 
-export function CreateBox({ onCreated, onCancel, createBox, isCreating = false }: CreateBoxProps) {
+export function CreateBox({
+  onCreated,
+  onCancel,
+  createBox,
+  isCreating = false,
+}: CreateBoxProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [availableCurrencies, setAvailableCurrencies] = useState<Currency[]>([]);
   const [selectedBaseCurrencyId, setSelectedBaseCurrencyId] = useState<string>("");
-  const [fetchingCurrencies, setFetchingCurrencies] = useState(true);
+
+  const { data: availableCurrencies = [], isLoading: fetchingCurrencies } =
+    useCurrencies();
 
   useEffect(() => {
-    const fetchCurrencies = async () => {
-      try {
-        const currencies = await currenciesApi.getAll();
-        setAvailableCurrencies(currencies);
-        // Set default currency using the constant (USD if available, otherwise first one)
-        const defaultCurrency = currencies.find(c => c.code === DEFAULT_BASE_CURRENCY_CODE);
-        if (defaultCurrency) {
-          setSelectedBaseCurrencyId(defaultCurrency.id);
-        } else if (currencies.length > 0 && currencies[0]) {
-          setSelectedBaseCurrencyId(currencies[0].id);
-        }
-      } catch {
-        // Error handled by api.ts
-      } finally {
-        setFetchingCurrencies(false);
-      }
-    };
-    fetchCurrencies();
-  }, []);
+    if (selectedBaseCurrencyId || availableCurrencies.length === 0) return;
+
+    const defaultCurrency = availableCurrencies.find(
+      (c) => c.code === DEFAULT_BASE_CURRENCY_CODE
+    );
+    if (defaultCurrency) {
+      setSelectedBaseCurrencyId(defaultCurrency.id);
+    } else if (availableCurrencies[0]) {
+      setSelectedBaseCurrencyId(availableCurrencies[0].id);
+    }
+  }, [availableCurrencies, selectedBaseCurrencyId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
-    if (createBox) {
-      // Use the mutation from props
-      createBox({
-        name,
-        description,
+    createBox(
+      {
+        name: name.trim(),
+        description: description.trim() || undefined,
         baseCurrencyId: selectedBaseCurrencyId || undefined,
-      });
-    }
-    
-    // Clear form
-    setName("");
-    setDescription("");
-    onCreated({} as Box); // Let parent handle the actual box from mutation
+      },
+      {
+        onSuccess: (createdBox) => {
+          setName("");
+          setDescription("");
+          onCreated(createdBox);
+        },
+      }
+    );
   };
 
   return (
@@ -105,7 +105,8 @@ export function CreateBox({ onCreated, onCancel, createBox, isCreating = false }
               <option value="">Select a currency</option>
               {availableCurrencies.map((currency) => (
                 <option key={currency.id} value={currency.id}>
-                  {currency.code} - {currency.name} {currency.symbol ? `(${currency.symbol})` : ""}
+                  {currency.code} - {currency.name}{" "}
+                  {currency.symbol ? `(${currency.symbol})` : ""}
                 </option>
               ))}
             </select>
@@ -115,7 +116,12 @@ export function CreateBox({ onCreated, onCancel, createBox, isCreating = false }
           </Field>
 
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={onCancel} disabled={isCreating}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onCancel}
+              disabled={isCreating}
+            >
               <X className="mr-2 h-4 w-4" />
               Cancel
             </Button>

@@ -1,15 +1,15 @@
 /**
  * Sadaqah Repository
- * 
+ *
  * Pure data access layer - no business logic.
  * Handles all database operations for sadaqahs.
- * 
+ *
  * @module api/repositories/sadaqah
  */
 
 import { eq, desc, count, and, gte, lte, sql, inArray } from "drizzle-orm";
 import type { Database } from "../../db";
-import { sadaqahs, boxes, currencies } from "../../db/schema";
+import { sadaqahs, currencies } from "../../db/schema";
 import type { Sadaqah, Currency } from "../schemas";
 import { generateSadaqahId } from "../shared/id-generator";
 
@@ -35,16 +35,50 @@ export interface SadaqahWithRelations extends Sadaqah {
   currency?: Currency;
 }
 
+type SadaqahQueryRow = {
+  id: string;
+  boxId: string;
+  value: number;
+  currencyId: string;
+  userId: string;
+  createdAt: Date;
+  currency?: {
+    id: string;
+    code: string;
+    name: string;
+    symbol: string | null;
+    currencyTypeId: string | null;
+  } | null;
+};
+
+function mapSadaqahWithRelations(row: SadaqahQueryRow): SadaqahWithRelations {
+  const sadaqah: SadaqahWithRelations = {
+    id: row.id,
+    boxId: row.boxId,
+    value: row.value,
+    currencyId: row.currencyId,
+    userId: row.userId,
+    createdAt: new Date(row.createdAt).toISOString(),
+  };
+
+  if (row.currency) {
+    sadaqah.currency = {
+      id: row.currency.id,
+      code: row.currency.code,
+      name: row.currency.name,
+      symbol: row.currency.symbol || undefined,
+      currencyTypeId: row.currency.currencyTypeId || undefined,
+    };
+  }
+
+  return sadaqah;
+}
+
 // ============== Repository ==============
 
 export class SadaqahRepository {
   constructor(private db: Database) {}
 
-  // ============== CRUD Operations ==============
-
-  /**
-   * Create a new sadaqah
-   */
   async create(data: CreateSadaqahData): Promise<Sadaqah> {
     const timestamp = new Date();
     const id = generateSadaqahId();
@@ -68,9 +102,6 @@ export class SadaqahRepository {
     };
   }
 
-  /**
-   * Find a sadaqah by ID
-   */
   async findById(id: string): Promise<SadaqahRecord | null> {
     const result = await this.db
       .select()
@@ -80,9 +111,6 @@ export class SadaqahRepository {
     return result[0] || null;
   }
 
-  /**
-   * Find a sadaqah by ID with relations using Drizzle relational queries
-   */
   async findByIdWithRelations(id: string): Promise<SadaqahWithRelations | null> {
     const result = await this.db.query.sadaqahs.findFirst({
       where: eq(sadaqahs.id, id),
@@ -92,67 +120,9 @@ export class SadaqahRepository {
     });
 
     if (!result) return null;
-
-    const sadaqah: SadaqahWithRelations = {
-      id: result.id,
-      boxId: result.boxId,
-      value: result.value,
-      currencyId: result.currencyId,
-      userId: result.userId,
-      createdAt: new Date(result.createdAt).toISOString(),
-    };
-
-    if (result.currency) {
-      sadaqah.currency = {
-        id: result.currency.id,
-        code: result.currency.code,
-        name: result.currency.name,
-        symbol: result.currency.symbol || undefined,
-        currencyTypeId: result.currency.currencyTypeId || undefined,
-      };
-    }
-
-    return sadaqah;
+    return mapSadaqahWithRelations(result as SadaqahQueryRow);
   }
 
-  /**
-   * Find all sadaqahs for a box
-   */
-  async findByBoxId(
-    boxId: string,
-    options?: { page?: number; limit?: number; from?: string; to?: string }
-  ): Promise<{ sadaqahs: SadaqahRecord[]; total: number }> {
-    const page = options?.page || 1;
-    const limit = Math.min(options?.limit || 50, 100);
-    const from = options?.from;
-    const to = options?.to;
-
-    // Build where conditions
-    const conditions: ReturnType<typeof eq>[] = [eq(sadaqahs.boxId, boxId)];
-    if (from) conditions.push(gte(sadaqahs.createdAt, new Date(from)));
-    if (to) conditions.push(lte(sadaqahs.createdAt, new Date(to)));
-    const whereClause = conditions.length > 1 ? and(...conditions) : conditions[0];
-
-    const [sadaqahList, totalResult] = await Promise.all([
-      this.db
-        .select()
-        .from(sadaqahs)
-        .where(whereClause)
-        .orderBy(desc(sadaqahs.createdAt))
-        .limit(limit)
-        .offset((page - 1) * limit),
-      this.db.select({ count: count() }).from(sadaqahs).where(whereClause),
-    ]);
-
-    return {
-      sadaqahs: sadaqahList,
-      total: totalResult[0]?.count ?? 0,
-    };
-  }
-
-  /**
-   * Find all sadaqahs for a box with relations
-   */
   async findByBoxIdWithRelations(
     boxId: string,
     options?: { page?: number; limit?: number; from?: string; to?: string }
@@ -162,129 +132,46 @@ export class SadaqahRepository {
     const from = options?.from;
     const to = options?.to;
 
-    // Build where conditions
     const conditions: ReturnType<typeof eq>[] = [eq(sadaqahs.boxId, boxId)];
     if (from) conditions.push(gte(sadaqahs.createdAt, new Date(from)));
     if (to) conditions.push(lte(sadaqahs.createdAt, new Date(to)));
     const whereClause = conditions.length > 1 ? and(...conditions) : conditions[0];
 
-    const results = await this.db.query.sadaqahs.findMany({
-      where: whereClause,
-      orderBy: [desc(sadaqahs.createdAt)],
-      limit,
-      offset: (page - 1) * limit,
-      with: {
-        currency: true,
-      },
-    });
-
-    // Get total count
-    const totalResult = await this.db
-      .select({ count: count() })
-      .from(sadaqahs)
-      .where(whereClause);
+    const [results, totalResult] = await Promise.all([
+      this.db.query.sadaqahs.findMany({
+        where: whereClause,
+        orderBy: [desc(sadaqahs.createdAt)],
+        limit,
+        offset: (page - 1) * limit,
+        with: {
+          currency: true,
+        },
+      }),
+      this.db
+        .select({ count: count() })
+        .from(sadaqahs)
+        .where(whereClause),
+    ]);
 
     return {
-      sadaqahs: results.map((s) => {
-        const sadaqah: SadaqahWithRelations = {
-          id: s.id,
-          boxId: s.boxId,
-          value: s.value,
-          currencyId: s.currencyId,
-          userId: s.userId,
-          createdAt: new Date(s.createdAt).toISOString(),
-        };
-        if (s.currency) {
-          sadaqah.currency = {
-            id: s.currency.id,
-            code: s.currency.code,
-            name: s.currency.name,
-            symbol: s.currency.symbol || undefined,
-            currencyTypeId: s.currency.currencyTypeId || undefined,
-          };
-        }
-        return sadaqah;
-      }),
+      sadaqahs: results.map((s) => mapSadaqahWithRelations(s as SadaqahQueryRow)),
       total: totalResult[0]?.count ?? 0,
     };
   }
 
-  /**
-   * Find all sadaqahs for a user
-   */
-  async findByUserId(userId: string): Promise<SadaqahRecord[]> {
-    return this.db
-      .select()
-      .from(sadaqahs)
-      .where(eq(sadaqahs.userId, userId))
-      .orderBy(desc(sadaqahs.createdAt));
+  buildDeleteByBoxIdQuery(boxId: string) {
+    return this.db.delete(sadaqahs).where(eq(sadaqahs.boxId, boxId));
   }
 
-  /**
-   * Find all sadaqahs for a user with relations
-   */
-  async findByUserIdWithRelations(userId: string): Promise<SadaqahWithRelations[]> {
-    const results = await this.db.query.sadaqahs.findMany({
-      where: eq(sadaqahs.userId, userId),
-      orderBy: [desc(sadaqahs.createdAt)],
-      with: {
-        currency: true,
-      },
-    });
-
-    return results.map((s) => {
-      const sadaqah: SadaqahWithRelations = {
-        id: s.id,
-        boxId: s.boxId,
-        value: s.value,
-        currencyId: s.currencyId,
-        userId: s.userId,
-        createdAt: new Date(s.createdAt).toISOString(),
-      };
-      if (s.currency) {
-        sadaqah.currency = {
-          id: s.currency.id,
-          code: s.currency.code,
-          name: s.currency.name,
-          symbol: s.currency.symbol || undefined,
-          currencyTypeId: s.currency.currencyTypeId || undefined,
-        };
-      }
-      return sadaqah;
-    });
+  async deleteByBoxId(boxId: string): Promise<void> {
+    await this.buildDeleteByBoxIdQuery(boxId);
   }
 
-  /**
-   * Delete a sadaqah
-   */
   async delete(id: string): Promise<boolean> {
     await this.db.delete(sadaqahs).where(eq(sadaqahs.id, id));
     return true;
   }
 
-  /**
-   * Delete all sadaqahs for a box
-   */
-  async deleteByBoxId(boxId: string): Promise<void> {
-    await this.db.delete(sadaqahs).where(eq(sadaqahs.boxId, boxId));
-  }
-
-  // ============== Aggregation Operations ==============
-
-  /**
-   * Get total value of sadaqahs for a box
-   */
-  async getTotalValue(boxId: string): Promise<number> {
-    const result = await this.db
-      .select({ total: sql<number>`COALESCE(SUM(${sadaqahs.value}), 0)` })
-      .from(sadaqahs)
-      .where(eq(sadaqahs.boxId, boxId));
-    return result[0]?.total ?? 0;
-  }
-
-  /**
-   * Count sadaqahs for a box
-   */
   async countByBoxId(boxId: string): Promise<number> {
     const result = await this.db
       .select({ count: count() })
@@ -293,21 +180,35 @@ export class SadaqahRepository {
     return result[0]?.count ?? 0;
   }
 
-  /**
-   * Get currencies for multiple sadaqahs (batch operation)
-   */
+  async getUserSummaryStats(userId: string): Promise<{
+    totalSadaqahs: number;
+    uniqueCurrencies: number;
+  }> {
+    const [result] = await this.db
+      .select({
+        totalSadaqahs: count(),
+        uniqueCurrencies: sql<number>`COUNT(DISTINCT ${sadaqahs.currencyId})`,
+      })
+      .from(sadaqahs)
+      .where(eq(sadaqahs.userId, userId));
+
+    return {
+      totalSadaqahs: Number(result?.totalSadaqahs ?? 0),
+      uniqueCurrencies: Number(result?.uniqueCurrencies ?? 0),
+    };
+  }
+
   async getCurrenciesForSadaqahs(sadaqahIds: string[]): Promise<Map<string, Currency>> {
     if (sadaqahIds.length === 0) return new Map();
 
-    // Get currency IDs from sadaqahs
     const sadaqahList = await this.db
       .select({ id: sadaqahs.id, currencyId: sadaqahs.currencyId })
       .from(sadaqahs)
       .where(inArray(sadaqahs.id, sadaqahIds));
 
     const currencyIds = [...new Set(sadaqahList.map((s) => s.currencyId))];
-    
-    // Batch fetch currencies
+    if (currencyIds.length === 0) return new Map();
+
     const currencyList = await this.db
       .select()
       .from(currencies)
@@ -324,7 +225,6 @@ export class SadaqahRepository {
       });
     }
 
-    // Map sadaqah ID to currency
     const result = new Map<string, Currency>();
     for (const s of sadaqahList) {
       const currency = currencyMap.get(s.currencyId);

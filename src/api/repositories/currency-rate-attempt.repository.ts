@@ -5,7 +5,7 @@
  * This enables granular rate limiting - each currency is tracked independently.
  */
 
-import { eq, inArray, and, lte, sql } from "drizzle-orm";
+import { eq, inArray, and, gt, lte } from "drizzle-orm";
 import type { Database } from "../../db";
 import { currencyRateAttempts, type NewCurrencyRateAttempt, type CurrencyRateAttempt } from "../../db/schema";
 import { generateId } from "../shared/id-generator";
@@ -327,7 +327,7 @@ export class CurrencyRateAttemptRepository {
       .where(
         and(
           eq(currencyRateAttempts.found, true),
-          sql`${currencyRateAttempts.lastSuccessAt} > ${cutoffDate.getTime()}`
+          gt(currencyRateAttempts.lastSuccessAt, cutoffDate)
         )
       );
 

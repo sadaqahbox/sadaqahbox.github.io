@@ -158,20 +158,6 @@ export const currencyRateAttempts = sqliteTable(
   ]
 );
 
-// ============== API Rate Limiting Table (Deprecated - kept for compatibility) ==============
-// Tracks when API calls were last attempted to prevent hitting rate limits
-export const apiRateCalls = sqliteTable(
-  "api_rate_call",
-  {
-    id: text("id").primaryKey(),
-    endpoint: text("endpoint").notNull().unique(), // e.g., "fiat_rates", "crypto_rates", "gold_price"
-    lastAttemptAt: integer("lastAttemptAt", { mode: "timestamp" }).notNull(),
-    lastSuccessAt: integer("lastSuccessAt", { mode: "timestamp" }), // null if last attempt failed
-    errorCount: integer("errorCount").notNull().default(0),
-  },
-  (table) => [index("api_rate_call_endpoint_idx").on(table.endpoint)]
-);
-
 // ============== Relations ==============
 export const currencyTypesRelations = relations(currencyTypes, ({ many }) => ({
   currencies: many(currencies),
@@ -248,7 +234,5 @@ export type Sadaqah = typeof sadaqahs.$inferSelect;
 export type NewSadaqah = typeof sadaqahs.$inferInsert;
 export type Collection = typeof collections.$inferSelect;
 export type NewCollection = typeof collections.$inferInsert;
-export type ApiRateCall = typeof apiRateCalls.$inferSelect;
-export type NewApiRateCall = typeof apiRateCalls.$inferInsert;
 export type CurrencyRateAttempt = typeof currencyRateAttempts.$inferSelect;
 export type NewCurrencyRateAttempt = typeof currencyRateAttempts.$inferInsert;

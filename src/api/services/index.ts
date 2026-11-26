@@ -1,73 +1,59 @@
 /**
  * Services
- * 
+ *
  * Domain services that encapsulate business logic.
  * Services orchestrate repositories and handle complex operations.
- * 
+ *
  * @module api/services
  */
 
 export { BaseService, createServiceFactory, type ServiceFactory } from "./base-service";
 
-// Box service
 export {
-	BoxService,
-	getBoxService,
-	type CreateBoxInput,
-	type UpdateBoxInput,
-	type ListBoxesOptions,
-	type ListCollectionsOptions,
+  BoxService,
+  getBoxService,
+  type CreateBoxInput,
+  type UpdateBoxInput,
+  type ListBoxesOptions,
+  type ListCollectionsOptions,
 } from "./box-service";
 
-// Sadaqah service
 export {
-	SadaqahService,
-	getSadaqahService,
-	type AddSadaqahInput,
-	type ListSadaqahsOptions,
-	type AddSadaqahResult,
+  SadaqahService,
+  getSadaqahService,
+  convertCurrency,
+  type AddSadaqahInput,
+  type ListSadaqahsOptions,
+  type AddSadaqahResult,
+  type DeleteSadaqahResult,
 } from "./sadaqah-service";
 
-// Currency service
 export {
-	CurrencyService,
-	getCurrencyService,
-	type CreateCurrencyInput,
-	type UpdateCurrencyInput,
+  CurrencyService,
+  getCurrencyService,
+  type CreateCurrencyInput,
+  type UpdateCurrencyInput,
 } from "./currency-service";
 
-// Currency Type service
 export {
-	CurrencyTypeService,
-	getCurrencyTypeService,
-	type CreateCurrencyTypeInput,
-	type UpdateCurrencyTypeInput,
+  CurrencyTypeService,
+  getCurrencyTypeService,
+  type CreateCurrencyTypeInput,
+  type UpdateCurrencyTypeInput,
 } from "./currency-type-service";
 
-// Collection service
 export {
-	CollectionService,
-	getCollectionService,
-	type ListCollectionsOptions as ListUserCollectionsOptions,
-	type CreateCollectionInput,
-} from "./collection-service";
+  StatsService,
+  getStatsService,
+} from "./stats-service";
 
-// Rate service (currency and gold rates)
 export {
-	ExchangeRateService,
-	scheduleRateUpdate,
-	calculateGoldValue,
-	calculateGoldGrams,
-	convertGoldToCurrency,
-	type RateResult,
-	type CurrencyRate,
+  ExchangeRateService,
+  getExchangeRateService,
+  scheduleRateUpdate,
+  calculateGoldValue,
+  calculateGoldGrams,
+  convertGoldToCurrency,
+  type RateResult,
+  type CurrencyRate,
 } from "./exchange-rate-service";
-
-// Re-export CurrencyWithRates for convenience
-export type { CurrencyWithRates, CurrencyWithGold } from "../entities/currency";
-
-// Quote service
-export {
-  QuoteService,
-  getQuoteService,
-} from "./quote-service";

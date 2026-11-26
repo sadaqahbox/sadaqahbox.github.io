@@ -1,13 +1,28 @@
-import { generateHonoSpec, generateAuthSpec } from "../src/components/docs/specs";
+import { OpenAPIHono } from "@hono/zod-openapi";
 import { createMarkdownFromOpenApi } from "@scalar/openapi-to-markdown";
 import fs from "fs/promises";
 import path from "path";
-
 import { fileURLToPath } from "url";
+import { allRouteMetadata } from "../src/api/routes";
+import { openApiConfig } from "../src/api/config/openapi";
+import { docsAuth } from "../src/auth/docs-auth";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.join(__dirname, "..");
 const PUBLIC_DIR = path.join(ROOT_DIR, "public");
+
+async function generateHonoSpec() {
+  const app = new OpenAPIHono();
+  for (const route of allRouteMetadata) {
+    app.openapi(route, (c) => c.json({}));
+  }
+  return app.getOpenAPI31Document(openApiConfig);
+}
+
+async function generateAuthSpec() {
+  // @ts-ignore - generateOpenAPISchema exists in the plugin API
+  return await docsAuth.api.generateOpenAPISchema();
+}
 
 async function generate() {
   console.log("📝 Generating LLM documentation...");
@@ -21,15 +36,13 @@ async function generate() {
   const authMarkdown = await createMarkdownFromOpenApi(authSpec as any);
   fullMarkdown += "\n\n---\n\n" + authMarkdown;
 
-  // Replace special characters with standard ASCII equivalents
   fullMarkdown = fullMarkdown
-    .replace(/\u00a0/g, " ")      // Non-breaking space
-    .replace(/\u2014/g, " - ")    // Em-dash (with spaces for better readability)
-    .replace(/\u2013/g, "-")      // En-dash
-    .replace(/[\u201c\u201d]/g, '"') // Smart double quotes
-    .replace(/[\u2018\u2019]/g, "'") // Smart single quotes
-    .replace(/\u2026/g, "...");   // Ellipsis
-
+    .replace(/\u00a0/g, " ")
+    .replace(/\u2014/g, " - ")
+    .replace(/\u2013/g, "-")
+    .replace(/[\u201c\u201d]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/\u2026/g, "...");
 
   const summary = `# SadaqahBox
 

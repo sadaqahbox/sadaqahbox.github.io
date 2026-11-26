@@ -1,13 +1,12 @@
 /**
  * Repository Layer Exports
- * 
+ *
  * Pure data access layer - no business logic.
  * Each repository handles database operations for a specific entity.
- * 
+ *
  * @module api/repositories
  */
 
-// Box Repository
 export {
   BoxRepository,
   type BoxRecord,
@@ -16,7 +15,6 @@ export {
   type BoxWithRelations,
 } from "./box.repository";
 
-// Sadaqah Repository
 export {
   SadaqahRepository,
   type SadaqahRecord,
@@ -24,7 +22,6 @@ export {
   type SadaqahWithRelations,
 } from "./sadaqah.repository";
 
-// Currency Repository
 export {
   CurrencyRepository,
   type CurrencyRecord,
@@ -32,7 +29,6 @@ export {
   type CurrencyWithRelations,
 } from "./currency.repository";
 
-// Currency Type Repository
 export {
   CurrencyTypeRepository,
   type CurrencyTypeRecord,
@@ -40,7 +36,6 @@ export {
   type CurrencyTypeWithRelations,
 } from "./currency-type.repository";
 
-// Collection Repository
 export {
   CollectionRepository,
   type CollectionRecord,
@@ -48,14 +43,6 @@ export {
   type CollectionWithRelations,
 } from "./collection.repository";
 
-// API Rate Call Repository
-export {
-  ApiRateCallRepository,
-  API_ENDPOINTS,
-  type ApiEndpoint,
-} from "./api-rate-call.repository";
-
-// Currency Rate Attempt Repository
 export {
   CurrencyRateAttemptRepository,
   type CurrencyAttemptResult,

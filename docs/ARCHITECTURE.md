@@ -106,7 +106,7 @@ The backend follows a layered architecture pattern:
 ```
 src/api/
 +-- index.ts              # App entry point, middleware setup
-+-- routes.ts             # Route registration
++-- routes.ts             # Route registration & OpenAPI metadata
 +-- endpoints/            # Route handlers (Controllers)
 |   +-- boxes.ts
 |   +-- sadaqahs.ts
@@ -115,22 +115,19 @@ src/api/
 +-- services/             # Business Logic Layer
 |   +-- box-service.ts
 |   +-- sadaqah-service.ts
+|   +-- stats-service.ts
 |   +-- exchange-rate-service.ts
+|   +-- rate-providers.ts
 |   +-- ...
 +-- repositories/         # Data Access Layer
 |   +-- box.repository.ts
 |   +-- sadaqah.repository.ts
 |   +-- ...
-+-- entities/             # Database Entity Layer
-|   +-- box.ts
-|   +-- sadaqah.ts
-|   +-- ...
 +-- middleware/           # Cross-cutting concerns
 |   +-- auth.ts
-|   +-- csrf.ts
-|   +-- rate-limit.ts
+|   +-- rate-limit.ts     # KV-backed rate limiting (AUTH_KV)
 |   +-- error-handler.ts
-+-- schemas/              # Zod validation schemas
++-- schemas/              # Unified Zod schemas (re-exported from src/shared/schemas.ts)
 +-- domain/               # Domain types & constants
 +-- shared/               # Utilities
 ```
@@ -231,23 +228,22 @@ Sadaqah Box uses [Better Auth](https://better-auth.com/) with multiple authentic
 
 ### Security Features
 
-1. **CSRF Protection** - Double-submit cookie pattern
-2. **Rate Limiting** - Per-endpoint limits (100 req/min)
-3. **Input Validation** - Zod schemas for all inputs
-4. **SQL Injection Prevention** - Drizzle ORM parameterized queries
-5. **XSS Prevention** - React auto-escaping
-6. **Secure Cookies** - HttpOnly, SameSite=Lax
+1. **KV-Backed Rate Limiting** - Distributed Cloudflare KV rate limiting (`AUTH_KV`) on `/api/*` (100 req/min) plus Better Auth KV rate limiting on `/api/auth/*`
+2. **Input Validation** - Zod schemas for all inputs
+3. **SQL Injection Prevention** - Drizzle ORM parameterized queries
+4. **XSS Prevention** - React auto-escaping
+5. **Secure Cookies** - HttpOnly, SameSite=None (for cross-origin static mode) + Secure
+6. **CORS Origin Validation** - Same-origin + configured `ALLOWED_ORIGINS`
 
 ### Middleware Stack
 
 ```typescript
 // Order matters - executed top to bottom
+app.use("/api/*", apiCors);           // CORS for API & auth routes
 app.use("*", securityHeaders());      // Add security headers
 app.use("*", requestLogger);          // Log requests
 app.use("*", errorHandler);           // Handle errors
-app.use("/api/auth/**", authCors);    // CORS for auth
-app.use("/api/*", authMiddleware);    // Require authentication
-app.use("/api/*", csrfMiddleware);    // Validate CSRF token
+app.use("/api/*", apiRateLimit(...)); // KV-backed rate limiting
 ```
 
 ---

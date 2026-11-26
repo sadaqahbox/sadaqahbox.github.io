@@ -5,8 +5,7 @@
  */
 
 import { jsPDF } from "jspdf";
-import { getQuoteService } from "../api/services/quote-service";
-import { getTranslation } from "../data/quotes";
+import { getRandomQuote, getTranslation } from "../data/quotes";
 
 /**
  * Preferred currency info for conversion display
@@ -107,14 +106,15 @@ export function getCurrencyCode(collection: CollectionPDFData): string {
 
 /**
  * Convert value between currencies using USD rates
+ * usdValue represents how many USD 1 unit of the currency is worth.
  */
 export function convertCurrency(
   value: number,
   fromUsdValue: number | null | undefined,
   toUsdValue: number | null | undefined
 ): number | null {
-  if (!fromUsdValue || !toUsdValue || fromUsdValue === 0) return null;
-  return value * (toUsdValue / fromUsdValue);
+  if (!fromUsdValue || !toUsdValue || toUsdValue === 0) return null;
+  return value * (fromUsdValue / toUsdValue);
 }
 
 /**
@@ -315,18 +315,24 @@ async function addHeaderToAllPages(doc: jsPDF, title: string): Promise<void> {
 /**
  * Get a random quote for the footer
  */
-function getRandomQuoteForFooter(lang: string = 'en'): string {
-  const quoteService = getQuoteService();
-  const result = quoteService.getRandomQuote('any');
-  
-  if (result.type === 'ayah') {
-    const ayah = result.data as { surah: string; verse: string; translation: { en: string; [key: string]: string } };
+function getRandomQuoteForFooter(lang: string = "en"): string {
+  const result = getRandomQuote("any");
+
+  if (result.type === "ayah") {
+    const ayah = result.data as {
+      surah: string;
+      verse: string;
+      translation: { en: string; [key: string]: string };
+    };
     const text = getTranslation(ayah.translation, lang);
     return `"${text}" — Quran ${ayah.verse}`;
   } else {
-    const hadith = result.data as { translation: { en: string; [key: string]: string }; source: string };
+    const hadith = result.data as {
+      translation: { en: string; [key: string]: string };
+      source: string;
+    };
     const text = getTranslation(hadith.translation, lang);
-    const shortSource = hadith.source.split('(')[0]?.trim() || hadith.source;
+    const shortSource = hadith.source.split("(")[0]?.trim() || hadith.source;
     return `"${text}" — ${shortSource}`;
   }
 }
@@ -391,6 +397,55 @@ function ensureSpace(doc: jsPDF, currentY: number, requiredHeight: number): numb
   return currentY;
 }
 
+function renderExtraValuesTitle(doc: jsPDF, yPos: number, label: string): number {
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
+  doc.text(label, 20, yPos);
+
+  const titleWidth = doc.getTextWidth(label);
+  doc.setDrawColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
+  doc.setLineWidth(0.5);
+  doc.line(20, yPos + 2, 20 + titleWidth, yPos + 2);
+
+  return yPos + 14;
+}
+
+function renderExtraValueRow(
+  doc: jsPDF,
+  extra: { total: number; code: string; name: string },
+  rowIndex: number,
+  itemY: number,
+  itemHeight: number
+): void {
+  const textY = itemY + 2.5;
+
+  if (rowIndex % 2 === 0) {
+    doc.setFillColor(250, 248, 245);
+    doc.roundedRect(18, itemY - 3.5, PAGE_WIDTH - 36, itemHeight - 1.5, 2, 2, "F");
+  }
+
+  doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
+  doc.rect(20, itemY - 1.5, 0.8, 5, "F");
+
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(COLOR_TEXT_MUTED[0], COLOR_TEXT_MUTED[1], COLOR_TEXT_MUTED[2]);
+  doc.text(extra.code, 24, textY);
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
+  const valueStr = formatValueForPDF(extra.total);
+  doc.text(valueStr, 48, textY);
+
+  const valueWidth = doc.getTextWidth(valueStr);
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(COLOR_TEXT_LIGHT[0], COLOR_TEXT_LIGHT[1], COLOR_TEXT_LIGHT[2]);
+  doc.text(extra.name, 52 + valueWidth, textY);
+}
+
 /**
  * Generate extra values section - elegant compact layout
  */
@@ -412,53 +467,9 @@ function generateExtraValuesSection(
     return generateExtraValuesSectionMultiPage(doc, items, yPos, label);
   }
 
-  // Section title with elegant styling and decorative underline
-  doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
-  doc.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
-  doc.text(label, 20, yPos);
-
-  // Decorative gold underline for section title
-  const titleWidth = doc.getTextWidth(label);
-  doc.setDrawColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-  doc.setLineWidth(0.5);
-  doc.line(20, yPos + 2, 20 + titleWidth, yPos + 2);
-
-  yPos += 14;
-
+  yPos = renderExtraValuesTitle(doc, yPos, label);
   items.forEach((extra, index) => {
-    const itemY = yPos + index * itemHeight;
-    const textY = itemY + 2.5; // Center text vertically in row
-
-    // Subtle alternating background for every other item
-    if (index % 2 === 0) {
-      doc.setFillColor(250, 248, 245);
-      doc.roundedRect(18, itemY - 3.5, PAGE_WIDTH - 36, itemHeight - 1.5, 2, 2, "F");
-    }
-
-    // Left accent line (gold)
-    doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-    doc.rect(20, itemY - 1.5, 0.8, 5, "F");
-
-    // Currency code - small, muted
-    doc.setFontSize(8);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(COLOR_TEXT_MUTED[0], COLOR_TEXT_MUTED[1], COLOR_TEXT_MUTED[2]);
-    doc.text(extra.code, 24, textY);
-
-    // Value - prominent, primary color
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
-    const valueStr = formatValueForPDF(extra.total);
-    doc.text(valueStr, 48, textY);
-
-    // Currency name - normal weight, right side
-    const valueWidth = doc.getTextWidth(valueStr);
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(COLOR_TEXT_LIGHT[0], COLOR_TEXT_LIGHT[1], COLOR_TEXT_LIGHT[2]);
-    doc.text(extra.name, 52 + valueWidth, textY);
+    renderExtraValueRow(doc, extra, index, yPos + index * itemHeight, itemHeight);
   });
 
   return yPos + items.length * itemHeight + 8;
@@ -493,59 +504,11 @@ function generateExtraValuesSectionMultiPage(
       continue;
     }
 
-    if (isFirstPage) {
-      // Section title with elegant styling and decorative underline
-      doc.setFontSize(11);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
-      doc.text(label, 20, yPos);
-
-      // Decorative gold underline for section title
-      const titleWidth = doc.getTextWidth(label);
-      doc.setDrawColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-      doc.setLineWidth(0.5);
-      doc.line(20, yPos + 2, 20 + titleWidth, yPos + 2);
-
-      yPos += 14;
-    } else {
-      yPos += 5;
-    }
+    yPos = isFirstPage ? renderExtraValuesTitle(doc, yPos, label) : yPos + 5;
 
     for (let i = 0; i < itemsToRender; i++) {
       const currentIndex = itemIndex + i;
-      const extra = items[currentIndex]!;
-      const itemY = yPos + i * itemHeight;
-      const textY = itemY + 2.5; // Center text vertically in row
-
-      // Subtle alternating background for every other item
-      if (currentIndex % 2 === 0) {
-        doc.setFillColor(250, 248, 245);
-        doc.roundedRect(18, itemY - 3.5, PAGE_WIDTH - 36, itemHeight - 1.5, 2, 2, "F");
-      }
-
-      // Left accent line (gold)
-      doc.setFillColor(COLOR_GOLD[0], COLOR_GOLD[1], COLOR_GOLD[2]);
-      doc.rect(20, itemY - 1.5, 0.8, 5, "F");
-
-      // Currency code - small, muted
-      doc.setFontSize(8);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(COLOR_TEXT_MUTED[0], COLOR_TEXT_MUTED[1], COLOR_TEXT_MUTED[2]);
-      doc.text(extra.code, 24, textY);
-
-      // Value - prominent, primary color
-      doc.setFontSize(12);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(COLOR_PRIMARY[0], COLOR_PRIMARY[1], COLOR_PRIMARY[2]);
-      const valueStr = formatValueForPDF(extra.total);
-      doc.text(valueStr, 48, textY);
-
-      // Currency name - normal weight, right side
-      const valueWidth = doc.getTextWidth(valueStr);
-      doc.setFontSize(9);
-      doc.setFont("helvetica", "normal");
-      doc.setTextColor(COLOR_TEXT_LIGHT[0], COLOR_TEXT_LIGHT[1], COLOR_TEXT_LIGHT[2]);
-      doc.text(extra.name, 52 + valueWidth, textY);
+      renderExtraValueRow(doc, items[currentIndex]!, currentIndex, yPos + i * itemHeight, itemHeight);
     }
 
     itemIndex += itemsToRender;

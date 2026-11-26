@@ -21,13 +21,17 @@ declare module "hono" {
   }
 }
 
+function createRuntimeAuth(c: Context<{ Bindings: Env }>) {
+  return createAuth(c.env as unknown as Parameters<typeof createAuth>[0]);
+}
+
 /**
  * Middleware to require authentication
  * Supports both session cookies and API key authentication
  * Uses better-auth's enableSessionForAPIKeys feature for seamless API key handling
  */
 export async function requireAuth(c: Context<{ Bindings: Env }>, next: Next) {
-  const auth = createAuth({ DB: c.env.DB });
+  const auth = createRuntimeAuth(c);
 
   try {
     // getSession handles both session cookies and API keys (when enableSessionForAPIKeys is enabled)
@@ -133,7 +137,7 @@ export async function requireAdmin(c: Context<{ Bindings: Env }>, next: Next) {
  * Supports both session cookies and API key authentication
  */
 export async function optionalAuth(c: Context<{ Bindings: Env }>, next: Next) {
-  const auth = createAuth({ DB: c.env.DB });
+  const auth = createRuntimeAuth(c);
 
   try {
     // getSession handles both session cookies and API keys

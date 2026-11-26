@@ -19,7 +19,7 @@ export const docsAuth = betterAuth({
             apiReference: {
                 servers: [
                     { url: "/api/auth", description: "Auth API" },
-                    { url: "https://sadaqahbox.apps.erklab.com/api/auth", description: "Production Auth API" }
+                    { url: "https://live.sadaqahbox.apps.erklab.com/api/auth", description: "Production Auth API" }
                 ]
             }
         }),

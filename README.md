@@ -1,27 +1,12 @@
-# Sadaqah Box
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="public/logo-white.svg"><img align="left" src="public/logo.svg" width="48" alt="Sadaqah Box icon"></picture><a href="https://erklab.com"><picture><source media="(prefers-color-scheme: dark)" srcset="public/erklab-logo-white.svg"><img align="right" src="public/erklab-logo.svg" width="112" alt="erklab"></picture></a>Sadaqah Box</h1>
 
-<div align="center">
-  <img src="public/logo.svg" alt="Sadaqah Box Logo" width="120" height="120">
+<p align="center"><strong>A privacy-focused Progressive Web App for tracking your charitable giving (Sadaqah).</strong><br>
+Tracks multi-currency donations normalized to gold (XAU) with conversion to your preferred currency.</p>
 
-  **Track Your Charity & Sadaqah Contributions**
+<p align="center"><strong><a href="https://live.sadaqahbox.apps.erklab.com">Open Sadaqah Box</a></strong> — or <a href="https://sadaqahbox.github.io">use the static PWA</a> and self-host on Cloudflare Workers.<br>
+<sub>Built with React 19, Hono, Cloudflare D1, and Better Auth.</sub></p>
 
-  A modern, privacy-focused Progressive Web App for tracking your charitable giving (Sadaqah) with multi-currency support and gold value conversion.
-
-  [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
-  [![React](https://img.shields.io/badge/React-19-61dafb.svg)](https://reactjs.org/)
-  [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-f38020.svg)](https://workers.cloudflare.com/)
-  [![License](https://img.shields.io/badge/License-Private-red.svg)](LICENSE)
-
-  [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sadaqahbox/sadaqahbox)
-
-  ## Sponsor
-
-  <a href="https://erklab.com" target="_blank">
-    <img src="public/erklab-logo.svg" alt="Erklab" width="120">
-  </a>
-
-  Sponsored by [erklab](https://erklab.com) — Architecting production-grade systems with AI-driven velocity and human-centered precision.
-</div>
+<!-- /header -->
 
 ---
 
@@ -169,7 +154,7 @@ To enable automated deployment, set the following in your GitHub Repository Sett
 - `CLOUDFLARE_API_TOKEN`: Your Cloudflare API token (with Workers edit permissions)
 - `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare Account ID
 - `BETTER_AUTH_SECRET`: Secret key for Better Auth (generate with `bunx better-auth secret`)
-- `BETTER_AUTH_URL`: The production URL of your API (e.g., `https://sadaqahbox.apps.erklab.com`)
+- `BETTER_AUTH_URL`: The production URL of your API (e.g., `https://live.sadaqahbox.apps.erklab.com`)
 
 For detailed instructions, see the **[Deployment Guide](docs/DEPLOYMENT.md)**.
 
@@ -275,5 +260,5 @@ This project is private and proprietary. All rights reserved.
 ---
 
 <div align="center">
-  Built with ❤️ for the Ummah
+  Built with ❤️ for the Ummah · Sponsored by <a href="https://erklab.com">erklab</a>
 </div>

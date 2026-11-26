@@ -31,6 +31,12 @@ jobs:
       - name: Install dependencies
         run: bun install
 
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun test
+
       - name: Build
         run: bun run build
 
@@ -70,7 +76,7 @@ jobs:
       - name: Build static site
         run: bun run build:static
         env:
-          VITE_API_URL: https://sadaqahbox.apps.erklab.com/api
+          VITE_API_URL: https://live.sadaqahbox.apps.erklab.com/api
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

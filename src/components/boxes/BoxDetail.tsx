@@ -15,28 +15,22 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { SadaqahList } from "@/components/sadaqah/SadaqahList";
 import { CollectionHistory } from "@/components/sadaqah/CollectionHistory";
 import { AddSadaqah } from "@/components/sadaqah/AddSadaqah";
-import { Plus, Coins, Gem, Wallet, Info, FileDown } from "lucide-react";
+import { PdfViewerDialog } from "@/components/shared/PdfViewerDialog";
+import { ExtraValuesDialog } from "@/components/shared/ExtraValuesDialog";
+import { Plus, Coins, Gem, Wallet } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { GoldIngotsFreeIcons } from "@hugeicons/core-free-icons";
 import { generateCollectionReceiptPDF, type PreferredCurrencyInfo } from "@/lib/pdf";
 import {
-    useSadaqahs,
-    useCollections,
-    useCurrencies,
-    useCreateSadaqah,
-    useDeleteSadaqah,
-    useEmptyBox,
+  useSadaqahs,
+  useCollections,
+  useCurrencies,
+  useCreateSadaqah,
+  useDeleteSadaqah,
+  useEmptyBox,
 } from "@/hooks";
 import type { Box } from "@/types";
 import { authClient } from "@/lib/auth";
@@ -49,21 +43,18 @@ interface BoxDetailProps {
 export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
   const [activeTab, setActiveTab] = useState<"sadaqahs" | "collections">("sadaqahs");
   const [showAddForm, setShowAddForm] = useState(false);
-  const [showPdfDialog, setShowPdfDialog] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [pdfTitle, setPdfTitle] = useState<string>("Collection Receipt");
 
-  // TanStack Query hooks for data fetching
   const { data: sadaqahs = [], isLoading: sadaqahsLoading } = useSadaqahs(box.id);
   const { data: collections = [], isLoading: collectionsLoading } = useCollections(box.id);
   const { data: currencies = [] } = useCurrencies();
   const { data: session } = authClient.useSession();
 
-  // Get user's preferred currency
   const preferredCurrency: PreferredCurrencyInfo | null = useMemo(() => {
     const preferredId = session?.user?.preferredCurrencyId;
     if (!preferredId) return null;
-    const currency = currencies.find(c => c.id === preferredId);
+    const currency = currencies.find((c) => c.id === preferredId);
     if (!currency) return null;
     return {
       code: currency.code,
@@ -73,116 +64,78 @@ export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
     };
   }, [session?.user?.preferredCurrencyId, currencies]);
 
-  // Mutations
   const { mutate: createSadaqah, isPending: isCreatingSadaqah } = useCreateSadaqah();
   const { mutate: deleteSadaqah, isPending: isDeletingSadaqah } = useDeleteSadaqah();
   const { mutate: emptyBox, isPending: isEmptying } = useEmptyBox();
 
   const isLoading = sadaqahsLoading || collectionsLoading;
 
-  const handleSadaqahAdded = (value: number, currencyId?: string) => {
+  const handleSadaqahAdded = (value: number, amount: number, currencyId?: string) => {
     createSadaqah(
-        { boxId: box.id, value, currencyId },
-        {
-            onSuccess: (result) => {
-                if (result.box) {
-                    onBoxUpdated(result.box);
-                }
-                // Keep the form open for adding more sadaqahs
-            },
-        }
+      { boxId: box.id, value, amount, currencyId },
+      {
+        onSuccess: (result) => {
+          if (result.box) {
+            onBoxUpdated(result.box);
+          }
+        },
+      }
     );
   };
 
   const handleDeleteSadaqah = (sadaqahId: string) => {
     deleteSadaqah(
-        { boxId: box.id, sadaqahId },
-        {
-            onSuccess: (result) => {
-                if (result.updatedBox) {
-                    onBoxUpdated(result.updatedBox as Box);
-                }
-            },
-        }
+      { boxId: box.id, sadaqahId },
+      {
+        onSuccess: (result) => {
+          if (result.updatedBox) {
+            onBoxUpdated(result.updatedBox);
+          }
+        },
+      }
     );
   };
 
   const handleCollect = async () => {
     emptyBox(box.id, {
-        onSuccess: async (result) => {
-            onBoxUpdated(result.box);
-            // Generate and show PDF receipt
-            if (result.collection) {
-                const pdfDataUrl = await generateCollectionReceiptPDF(result.collection, box.name, preferredCurrency);
-                setPdfUrl(pdfDataUrl);
-                setPdfTitle(`Collection - ${box.name}`);
-                setShowPdfDialog(true);
-            }
-        },
+      onSuccess: async (result) => {
+        onBoxUpdated(result.box);
+        if (result.collection) {
+          const pdfDataUrl = await generateCollectionReceiptPDF(
+            result.collection,
+            box.name,
+            preferredCurrency
+          );
+          setPdfUrl(pdfDataUrl);
+          setPdfTitle(`Collection - ${box.name}`);
+        }
+      },
     });
   };
 
   const getCurrencyDisplay = () => {
-    // Use baseCurrency for display since totalValue is stored in base currency
     if (box.baseCurrency) return box.baseCurrency.symbol || box.baseCurrency.code;
     if (box.currency) return box.currency.symbol || box.currency.code;
     return "";
   };
 
   const getCurrencyIcon = () => {
-    // Get currency from baseCurrency or currency
     const currency = box.baseCurrency || box.currency;
     if (!currency) return <Wallet className="h-4 w-4" />;
-    
 
-    if (currency.id === "cur_100") {
-      return <HugeiconsIcon icon={GoldIngotsFreeIcons} className="h-4 w-4 text-yellow-500"  />
+    if (currency.code === "XAU" || currency.id === "cur_100") {
+      return <HugeiconsIcon icon={GoldIngotsFreeIcons} className="h-4 w-4 text-yellow-500" />;
     }
-    
+
     if (currency.currencyTypeId === "ctyp_3") {
       return <Gem className="h-4 w-4 text-green-500" />;
     }
-    
-    // Check by currencyTypeId for crypto (ctyp_2 is typically Crypto)
+
     if (currency.currencyTypeId === "ctyp_2") {
       return <Coins className="h-4 w-4 text-blue-500" />;
     }
-    
-    // Default to wallet for Fiat or unknown types
-    return <Wallet className="h-4 w-4 text-muted-foreground" />;
-  };
 
-  const getExtraValuesButton = () => {
-    if (!box.totalValueExtra || Object.keys(box.totalValueExtra).length === 0) return null;
-    
-    return (
-      <Dialog>
-        <DialogTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-6 w-6 text-amber-600 hover:text-amber-700 hover:bg-amber-100 dark:text-amber-500 dark:hover:bg-amber-950">
-            <Info className="h-4 w-4" />
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-amber-700 dark:text-amber-400">Unconverted Values</DialogTitle>
-            <DialogDescription>
-              Values that couldn't be converted due to missing exchange rates
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            {Object.entries(box.totalValueExtra).map(([currencyId, entry]) => (
-              <div key={currencyId} className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-950/50">
-                <div>
-                  <p className="font-medium text-amber-800 dark:text-amber-300">{entry.code}</p>
-                  <p className="text-xs text-muted-foreground">{entry.name}</p>
-                </div>
-                <p className="font-bold text-amber-700 dark:text-amber-400">{entry.total.toFixed(5)}</p>
-              </div>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-    );
+    return <Wallet className="h-4 w-4 text-muted-foreground" />;
   };
 
   if (isLoading) {
@@ -225,7 +178,7 @@ export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
                     <AlertDialogHeader>
                       <AlertDialogTitle>Collect Sadaqahs?</AlertDialogTitle>
                       <AlertDialogDescription>
-                        This will collect all {box.count} sadaqahs from "{box.name}".
+                        This will collect all {box.count} sadaqahs from &quot;{box.name}&quot;.
                       </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -244,7 +197,7 @@ export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-3 gap-4">
-            <Card >
+            <Card>
               <CardContent className="p-4 text-center">
                 <div className="text-2xl font-bold">{box.count}</div>
                 <div className="text-muted-foreground text-xs">Sadaqahs</div>
@@ -256,9 +209,11 @@ export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
                   <div className="text-2xl font-bold">{box.totalValue.toFixed(5)}</div>
                   {getCurrencyIcon()}
                 </div>
-                <div className="text-muted-foreground text-xs">{getCurrencyDisplay() || "Value"}</div>
+                <div className="text-muted-foreground text-xs">
+                  {getCurrencyDisplay() || "Value"}
+                </div>
                 <div className="absolute top-2 right-2">
-                  {getExtraValuesButton()}
+                  <ExtraValuesDialog extra={box.totalValueExtra} />
                 </div>
               </CardContent>
             </Card>
@@ -296,17 +251,13 @@ export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
         onValueChange={(v) => setActiveTab(v as "sadaqahs" | "collections")}
       >
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="sadaqahs">
-            Sadaqahs ({sadaqahs.length})
-          </TabsTrigger>
-          <TabsTrigger value="collections">
-            Collections ({collections.length})
-          </TabsTrigger>
+          <TabsTrigger value="sadaqahs">Sadaqahs ({sadaqahs.length})</TabsTrigger>
+          <TabsTrigger value="collections">Collections ({collections.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="sadaqahs" className="mt-4">
           <SadaqahList
             sadaqahs={sadaqahs}
-            currency={box.currency}
+            currency={box.baseCurrency ?? box.currency ?? undefined}
             onDelete={handleDeleteSadaqah}
             isDeleting={isDeletingSadaqah}
           />
@@ -316,55 +267,11 @@ export function BoxDetail({ box, onBoxUpdated }: BoxDetailProps) {
         </TabsContent>
       </Tabs>
 
-      {/* PDF Viewer Dialog */}
-      <Dialog open={showPdfDialog} onOpenChange={setShowPdfDialog}>
-        <DialogContent className="max-w-5xl h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Coins className="h-5 w-5" />
-              {pdfTitle}
-            </DialogTitle>
-            <DialogDescription>
-              Your collection details
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex-1 min-h-0 bg-muted rounded-lg overflow-hidden">
-            {pdfUrl && (
-              <object
-                data={pdfUrl}
-                type="application/pdf"
-                className="w-full h-full"
-              >
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center p-8">
-                    <Coins className="h-16 w-16 mx-auto mb-4 text-muted-foreground" />
-                    <p className="text-muted-foreground mb-4">PDF could not be displayed</p>
-                    <Button 
-                      variant="outline" 
-                      onClick={() => window.open(pdfUrl, '_blank')}
-                    >
-                      Open in New Tab
-                    </Button>
-                  </div>
-                </div>
-              </object>
-            )}
-          </div>
-          <div className="flex justify-between items-center pt-4 border-t">
-            <p className="text-sm text-muted-foreground">
-              A5 Portrait • SadaqahBox Collection
-            </p>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => pdfUrl && window.open(pdfUrl, '_blank')}
-            >
-              <FileDown className="h-4 w-4 mr-2" />
-              Download
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <PdfViewerDialog
+        pdfUrl={pdfUrl}
+        title={pdfTitle}
+        onClose={() => setPdfUrl(null)}
+      />
     </div>
   );
 }

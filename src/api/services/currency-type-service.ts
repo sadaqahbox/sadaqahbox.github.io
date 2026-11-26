@@ -7,11 +7,10 @@
  * @module api/services/currency-type-service
  */
 
-import type { Context } from "hono";
 import { BaseService, createServiceFactory } from "./base-service";
 import { CurrencyTypeRepository } from "../repositories";
 import type { CurrencyType } from "../schemas";
-import { DEFAULT_CURRENCY_TYPES } from "../domain/constants";
+import { ConflictError } from "../errors";
 
 // ============== Types ==============
 
@@ -28,9 +27,7 @@ export interface UpdateCurrencyTypeInput {
 // ============== Service ==============
 
 export class CurrencyTypeService extends BaseService {
-  private get currencyTypeRepo() {
-    return new CurrencyTypeRepository(this.db);
-  }
+  private readonly currencyTypeRepo = new CurrencyTypeRepository(this.db);
 
   // ============== CRUD Operations ==============
 
@@ -41,7 +38,7 @@ export class CurrencyTypeService extends BaseService {
     // Check for duplicate
     const existing = await this.currencyTypeRepo.findByName(input.name);
     if (existing) {
-      throw new Error(`Currency type "${input.name}" already exists`);
+      throw new ConflictError(`Currency type "${input.name}" already exists`);
     }
 
     return this.currencyTypeRepo.create({

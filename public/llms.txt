@@ -3,8 +3,8 @@
 SadaqahBox is a modern application designed to facilitate charitable giving and management.
 
 ## Documentation
-- [Comprehensive API Documentation](./llms-full.txt) - Detailed API references for all endpoints.
-- [Public Documentation](./api/docs) - Interactive Scalar API reference.
+- [Comprehensive API Documentation](/llms-full.txt) - Detailed API references for all endpoints.
+- [Public Documentation](/api/docs) - Interactive Scalar API reference.
 
 ## Key Features
 - **Charity Management**: Efficiently manage charitable organizations and projects.

@@ -160,7 +160,8 @@ export function BoxListItem({
             {box.totalValue > 0 && (
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <span className="font-medium">
-                  {box.currency?.symbol || "$"}{formatHighPrecision(box.totalValue)}
+                  {box.baseCurrency?.symbol || box.baseCurrency?.code || box.currency?.symbol || box.currency?.code || ""}{" "}
+                  {formatHighPrecision(box.totalValue)}
                 </span>
               </div>
             )}

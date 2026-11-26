@@ -37,15 +37,15 @@ describe("CurrencyService", () => {
 
   describe("Default values", () => {
     test("should have correct default currency code", () => {
-      expect(DEFAULT_CURRENCY_CODE).toBe("USD");
+      expect(DEFAULT_CURRENCY_CODE).toBe("XAU");
     });
 
     test("should have correct default currency name", () => {
-      expect(DEFAULT_CURRENCY_NAME).toBe("US Dollar");
+      expect(DEFAULT_CURRENCY_NAME).toBe("Gold");
     });
 
     test("should have correct default currency symbol", () => {
-      expect(DEFAULT_CURRENCY_SYMBOL).toBe("$");
+      expect(DEFAULT_CURRENCY_SYMBOL).toBe("XAU");
     });
   });
 

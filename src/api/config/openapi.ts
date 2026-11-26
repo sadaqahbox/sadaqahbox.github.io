@@ -1,6 +1,6 @@
 /**
  * OpenAPI Configuration
- * 
+ *
  * Centralized OpenAPI documentation configuration for the API.
  */
 
@@ -18,7 +18,7 @@ export const openApiConfig: OpenAPIObject = {
     },
     servers: [
         { url: "/", description: "Current Server" },
-        { url: "https://sadaqahbox.apps.erklab.com/api", description: "Production" }
+        { url: "https://live.sadaqahbox.apps.erklab.com", description: "Production" }
     ],
     components: {
         securitySchemes: {

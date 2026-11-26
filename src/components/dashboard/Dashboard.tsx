@@ -21,7 +21,6 @@ const DashboardContent = React.memo(function DashboardContent() {
         selectedBox,
         showCreateForm,
         isLoadingBoxes,
-        isLoadingStats,
         error,
         setSelectedBox,
         setShowCreateForm,
@@ -41,7 +40,7 @@ const DashboardContent = React.memo(function DashboardContent() {
     }
 
     // Show error state only after loading is complete and we have an error
-    if (error && !isLoadingBoxes && !isLoadingStats) {
+    if (error && !isLoadingBoxes) {
         return (
             <div className="flex min-h-screen flex-col">
                 <Header />

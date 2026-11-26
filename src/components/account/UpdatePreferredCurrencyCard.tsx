@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { UpdateFieldCard, type SelectOption } from "@daveyplate/better-auth-ui";
 import { authClient } from "@/lib/auth";
 import { useCurrencies } from "@/hooks";
-import type { Currency } from "@/db/schema";
+import type { Currency } from "@/types";
 
 export function UpdatePreferredCurrencyCard() {
   // Get current user session to access preferredCurrencyId

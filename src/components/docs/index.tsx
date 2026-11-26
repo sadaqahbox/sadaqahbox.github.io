@@ -28,7 +28,7 @@ export function DocsPage() {
       <div className="flex h-screen items-center justify-center bg-[#0d0d0d] text-white">
         <div className="text-center">
           <div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-emerald-500 border-t-transparent mx-auto"></div>
-          <p className="text-zinc-400">Generetating Documentation...</p>
+          <p className="text-zinc-400">Generating Documentation...</p>
         </div>
       </div>
     );

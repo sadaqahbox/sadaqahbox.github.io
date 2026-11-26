@@ -222,3 +222,90 @@ describe("DeleteSadaqahResult type", () => {
     expect(result.updatedBox).toBeUndefined();
   });
 });
+
+describe("SadaqahService behavioral tests", () => {
+  test("addSadaqah creates separate rows when amount > 1 and increments box.count by amount", async () => {
+    const now = new Date();
+    const xau = {
+      id: "cur_100",
+      code: "XAU",
+      name: "Gold",
+      symbol: "XAU",
+      currencyTypeId: "ctyp_3",
+      usdValue: 2000,
+      lastRateUpdate: now,
+    };
+
+    const batchCalls: unknown[] = [];
+    const mockBox = {
+      id: "box_1",
+      name: "Test Box",
+      count: 2,
+      totalValue: 1,
+      totalValueExtra: null,
+      currencyId: "cur_100",
+      baseCurrencyId: "cur_100",
+      baseCurrency: xau,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    };
+
+    const mockDb = {
+      insert: () => ({
+        values: (rows: unknown) => {
+          batchCalls.push(rows);
+          return { toSQL: () => ({ sql: "INSERT", params: [] }) };
+        },
+      }),
+      update: () => ({
+        set: (data: unknown) => ({
+          where: () => {
+            batchCalls.push(data);
+            return { toSQL: () => ({ sql: "UPDATE", params: [] }) };
+          },
+        }),
+      }),
+      session: {
+        batch: async () => [],
+      },
+    } as any;
+
+    const service = new SadaqahService(mockDb);
+    (service as any).boxRepo = {
+      findByIdWithRelations: async () => mockBox,
+    };
+    (service as any).currencyRepo = {
+      findById: async () => xau,
+      findByCode: async () => xau,
+    };
+
+    const result = await service.addSadaqah(
+      "box_1",
+      { value: 0.5, amount: 3, currencyId: "cur_100" },
+      "user_1"
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.sadaqahs).toHaveLength(3);
+    expect(new Set(result!.sadaqahs.map((s) => s.id)).size).toBe(3);
+    expect(result!.sadaqahs.every((s) => s.value === 0.5)).toBe(true);
+
+    const insertedRows = batchCalls[0] as Array<{ value: number }>;
+    expect(insertedRows).toHaveLength(3);
+
+    const boxUpdate = batchCalls[1] as { count: number; totalValue: number };
+    expect(boxUpdate.count).toBe(5); // 2 + 3
+    expect(boxUpdate.totalValue).toBeCloseTo(2.5, 6); // 1 + (0.5 * 3)
+  });
+
+  test("listSadaqahs returns null when box does not belong to user", async () => {
+    const mockDb = {} as any;
+    const service = new SadaqahService(mockDb);
+    (service as any).boxRepo = {
+      findById: async () => null,
+    };
+
+    const result = await service.listSadaqahs("box_other_user", { page: 1, limit: 20 }, "user_1");
+    expect(result).toBeNull();
+  });
+});

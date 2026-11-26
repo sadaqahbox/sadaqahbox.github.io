@@ -159,15 +159,18 @@ describe("PWA Service Worker", () => {
   });
 
   it("should have Workbox configuration for offline support", async () => {
-    const file = Bun.file("vite.config.ts");
-    const content = await file.text();
+    const [configText, sharedText] = await Promise.all([
+      Bun.file("vite.config.ts").text(),
+      Bun.file("vite.shared.ts").text(),
+    ]);
+    const combined = `${configText}\n${sharedText}`;
 
     // Check for Workbox configuration
-    expect(content).toContain("globPatterns");
-    expect(content).toContain("runtimeCaching");
+    expect(configText).toContain("globPatterns");
+    expect(configText).toContain("runtimeCaching");
 
     // Check for caching strategies
-    expect(content).toContain("CacheFirst");
-    expect(content).toContain("NetworkFirst");
+    expect(combined).toContain("CacheFirst");
+    expect(configText).toContain("NetworkFirst");
   });
 });
